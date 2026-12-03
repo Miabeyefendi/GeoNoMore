@@ -62,7 +62,10 @@ function page(cfg, opts) {
   vm.runInContext('gnmInjected(gnmEngineFactory, "K")', ctx);
   const run = e => vm.runInContext(e, ctx);
   if (cfg) {
-    ctx.__msg = JSON.stringify({ __gnm: 1, cfg: cfg, active: true });
+    // Kopru saat dilimi ve dili hazir yolluyor, koordinat yollamiyor
+    const sent = Object.assign({ prof: { timeZone: cfg.timeZone, locale: cfg.locale } }, cfg);
+    delete sent.lat; delete sent.lon;
+    ctx.__msg = JSON.stringify({ __gnm: 1, cfg: sent, active: true });
     run('__handlers.forEach(function (f) { f({ detail: __msg }); })');
   }
   return { ctx, run };
@@ -234,14 +237,13 @@ function nativeIn(tz) {
     assert.strictEqual(q.run('navigator.language'), 'ja-JP');
     assert.ok(/GMT\+0900/.test(q.run('new Date().toString()')));
   });
-  await check('about:blank konumu ust adrese gore hesaplaniyor', async () => {
-    const E = require(path.join(SRC, 'core', 'engine.js'));
-    const cfg = Object.assign({}, CFG, { siteProfiles: [{ pattern: 'test.example', lat: 51.5, lon: -0.12 }] });
-    const q = page(cfg, { location: { origin: 'null', href: 'about:blank' }, setup: "globalThis.origin = 'https://test.example';" });
+  await check('about:blank konumu sayfada hesaplanmiyor, kopruden isteniyor', async () => {
+    // Hesabin kendisi (miras alinan adres dahil) test-bridge.js'te
+    const q = page(CFG, { location: { origin: 'null', href: 'about:blank' },
+      setup: "globalThis.__asked = []; globalThis.dispatchEvent = function (e) { __asked.push(JSON.parse(e.detail).__gnm); };" });
     q.run('globalThis.__pos = null; navigator.geolocation.getCurrentPosition(function (x) { __pos = x; });');
     await tick();
-    const want = E.position(cfg, Date.now(), 'https://test.example');
-    assert.strictEqual(q.run('__pos && __pos.coords.latitude'), want.latitude);
+    assert.strictEqual(q.run('__asked.indexOf(3) >= 0 && __pos === null'), true);
   });
 
   failed.forEach(f => console.log('KIRMIZI  ' + f));

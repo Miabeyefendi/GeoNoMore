@@ -159,15 +159,32 @@
   // sayfaya gitmez (yeni bir ayar eklenince varsayilan olarak sizmasin).
   // Giden her sey sayfa dunyasinda calisan kod icin; ozel kanal sayfa betiklerine
   // kapali olsa da, kanal bir gun delinirse acik kalan veri en aza insin:
-  //   - site listeleri, kayitli yerler, harita adresi/anahtari, dil ve tema yok
-  //   - site kurali yalniz BU adrese uyan (adres olarak ana makine adiyla)
-  //   - kayitli yerlerden yalniz zamanlamanin kullandiklari, adlari p0, p1...
+  //   - KOORDINAT YOK: konum burada hesaplaniyor, sayfa yalniz sonucu istiyor.
+  //     Merkez, rota, zamanlama, kayitli yerler ve site kurallari hic gitmiyor.
+  //   - saat dilimi ve dil eszamanli okundugu icin yalniz SU ANKI degerleri
+  //   - site listeleri, harita adresi/anahtari, arayuz dili ve tema yok
   //   - kapaliysa ya da bu site haric tutulmussa konuma dair hicbir sey yok
   var FLAG_KEYS = ['enabled', 'gpc', 'denyWhenOff', 'maskNative', 'harden', 'workerPatch',
     'windowName', 'lowMemory', 'logging', 'logVerbose', 'localeMode', 'localeSpoof', 'localeIntl',
-    'tzDeep', 'ipGeo', 'webrtcRelay', 'watchInterval'];
-  var PROFILE_KEYS = ['lat', 'lon', 'privacy', 'exact', 'zone', 'timeZone', 'locale',
-    'accuracyMode', 'accuracyM', 'jitterPeriod', 'motion'];
+    'tzDeep', 'ipGeo', 'webrtcRelay', 'watchInterval', 'jitterPeriod'];
+
+  // Su anki saat dilimi ve dil. Zamanlama ya da sureli gecici kilma varsa
+  // `until`: sayfa o andan sonra yeniden soruyor (kanal olaylari eszamanli).
+  function timing(now) {
+    var p = E.resolve(cfg, now, ORIGIN);
+    var prof = {};
+    if (p.timeZone) prof.timeZone = p.timeZone;
+    if (p.locale && cfg.localeMode !== 'real') prof.locale = p.locale;
+    var until = Infinity;
+    // Zamanlama sinirlari tam dakikalarda
+    if (cfg.schedule && cfg.schedule.on) until = (Math.floor(now / 60000) + 1) * 60000;
+    var ov = cfg.override;
+    if (ov && ov.until !== 'browser' && ov.expiresAt > now &&
+      (!ov.host || ov.host === E.hostOf(ORIGIN))) until = Math.min(until, ov.expiresAt);
+    var out = { prof: prof };
+    if (until !== Infinity) out.until = until;
+    return out;
+  }
 
   function pageConfig() {
     if (!cfg) return null;
@@ -188,40 +205,10 @@
     // Dil sahte yerden gelmiyorsa IP-geo cevabinin ulke kodu icin yalniz ulke
     if ((realLang || cfg.localeMode === 'en') && cfg.country) out.cc = cfg.country;
 
-    for (var j = 0; j < PROFILE_KEYS.length; j++) {
-      k = PROFILE_KEYS[j];
-      if (cfg[k] !== undefined) out[k] = cfg[k];
-    }
-
-    var host = E.hostOf(ORIGIN);
-
-    // En uzun desenli uyan kural kazaniyor (motordaki gibi); deseni ana makine
-    // adiyla degistiriyoruz ki kullanicinin yazdigi desen sizmasin.
-    var best = null, rules = cfg.siteProfiles || [];
-    for (var r = 0; r < rules.length; r++) {
-      if (!E.matches(host, rules[r].pattern)) continue;
-      if (!best || String(rules[r].pattern).length > String(best.pattern).length) best = rules[r];
-    }
-    if (best) out.siteProfiles = [Object.assign({}, best, { pattern: host })];
-
-    var ov = cfg.override;
-    if (ov && (!ov.host || ov.host === host)) out.override = ov;
-
-    var sch = cfg.schedule;
-    if (sch && sch.on) {
-      var names = Object.create(null), n = 0, presets = {}, entries = [];
-      (sch.entries || []).forEach(function (e) {
-        if (!e || !e.preset || !cfg.presets || !cfg.presets[e.preset]) return;
-        if (!(e.preset in names)) {
-          names[e.preset] = 'p' + (n++);
-          presets[names[e.preset]] = cfg.presets[e.preset];
-        }
-        entries.push(Object.assign({}, e, { preset: names[e.preset] }));
-      });
-      out.schedule = { on: true, offset: sch.offset || 0, entries: entries };
-      out.presets = presets;
-    }
-    return out;
+    // Hareket varken watchPosition daha sik soruyor; rotanin kendisi gitmiyor
+    var m = cfg.motion;
+    if (m && m.on && (m.points || []).length > 1) out.moving = true;
+    return Object.assign(out, timing(Date.now()));
   }
 
   function push(first) {
@@ -279,6 +266,12 @@
     // sahte satır yazdırabilir. Zararı gürültü, o yüzden parti başına tavan var.
     if (d.__gnm === 2 && Array.isArray(d.log)) {
       if (mayLog()) toBackground(d.log.slice(0, MAX_RELAY));
+      return;
+    }
+
+    // Zamanlama ya da gecici kilma siniri gecildi: guncel dilim ve dil
+    if (d.__gnm === 5) {
+      if (active()) toPage(Object.assign({ __gnm: 6 }, timing(Date.now())));
       return;
     }
 

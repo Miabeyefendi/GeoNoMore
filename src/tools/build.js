@@ -21,7 +21,7 @@ const SRC = path.join(ROOT, 'src', 'extension');
 const OUT = path.join(ROOT, 'releases', 'extensions');
 const DIST = OUT;
 
-const VERSION = '5.1.3';
+const VERSION = '5.2.0';
 const GECKO_ID = 'geonomore@miabeyefendi.dev';
 
 // İzinler hedef başına. Kaynak tek, ama Chrome ile Firefox ayrı tasarlanıyor:
@@ -114,6 +114,10 @@ function manifest(target) {
   // Chromium: data: ve srcdoc çerçevelerini de kapsıyor, Firefox'ta karşılığı yok.
   // Her iki girişe de gerekiyor.
   base.content_scripts.forEach(function (cs) { cs.match_origin_as_fallback = true; });
+  // Sabit uzanti kimligiyle fallback.js'i isteyen sayfa uzantiyi buluyordu.
+  // Dinamik adres oturum basina rastgele; Firefox'ta adres zaten rastgele ve
+  // anahtar taninmiyor. Eski Chromium anahtari yok sayiyor.
+  base.web_accessible_resources[0].use_dynamic_url = true;
   base.minimum_chrome_version = '111';
   return base;
 }
@@ -242,7 +246,8 @@ function bundle() {
   const engine = fs.readFileSync(path.join(SRC, 'core/engine.js'), 'utf8')
     .split('if (typeof module ===')[0].trimEnd();
   const injected = fs.readFileSync(path.join(SRC, 'content/injected.js'), 'utf8').trimEnd();
-  return [
+  const names = ['EngineFactory', 'Injected', 'PatchDate', 'PatchTemporal', 'WorkerHead', 'WorkerSource', 'WorkerPrelude'];
+  const code = [
     '// Uretilmis dosya. Kaynak: core/engine.js + content/injected.js',
     '// Elle duzenleme, ilk build ile siliniyor.',
     '(function () {',
@@ -252,8 +257,14 @@ function bundle() {
     '',
     'gnmInjected(gnmEngineFactory);',
     '})();',
+    // Hata yigininda dosya adresi (uzanti kimligiyle) gorunmesin
+    '//# sourceURL=<anonymous>',
     ''
   ].join('\n');
+  // Firefox hata yigini fonksiyon adlarini yaziyor ("gnmInjected/..."):
+  // demette uzantinin adini tasiyan bildirimler adsizlastiriliyor
+  // Basta \b YOK: worker kaynagindaki metin icinde "\ngnm..." diye de geciyor
+  return names.reduce((s, n, i) => s.replace(new RegExp('gnm' + n + '\\b', 'g'), '_' + i), code);
 }
 
 // Demet birleştirmeyle üretiliyor, yani bir sözdizimi hatası ancak CSP'li bir

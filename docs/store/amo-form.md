@@ -82,12 +82,14 @@ concatenation, which AMO counts as needing source.
 ```
 BUILD
 Plain JavaScript, not minified, no dependencies, no bundler, no package.json. One file
-is generated: content/fallback.js is a plain concatenation of core/engine.js and
-content/injected.js inside a single IIFE, with the comments kept. Both source files are
-also in the package. To reproduce the submitted zip from the attached source package:
+is generated: content/fallback.js is a concatenation of core/engine.js and
+content/injected.js inside a single IIFE, with the comments kept. build.js also replaces
+the internal function names starting with gnm by _0, _1 and so on and appends a
+sourceURL line, so page error stacks carry neither the add-on name nor its address.
+Both source files are also in the package. To reproduce the submitted zip from the attached source package:
 install Node.js 18 or newer, then from the package root run
   node src/tools/build.js firefox
-The output releases/extensions/geonomore-firefox-5.1.3.zip is byte identical to the
+The output releases/extensions/geonomore-firefox-5.2.0.zip is byte identical to the
 submitted file. Nothing is downloaded during the build. Full steps: docs/guides/BUILD.md.
 
 WHY THE PAGE PATCH RUNS IN THE PAGE
@@ -113,6 +115,14 @@ tiles from the selected tile server when the settings page shows the map, the ad
 search to OpenStreetMap Nominatim when the user presses Search, and the IP check
 (geojs.io, then ipwho.is or freeipapi.com) when the user presses Check. The IP address
 is not stored or logged. No server of ours, no account, no telemetry.
+
+WHAT CHANGED IN 5.2.0
+Privacy fixes. The page realm no longer receives coordinates, routes, saved places or
+schedules: the isolated content script computes each position. Audio worklets, blob: and
+data: shared workers and the XSLT date function no longer reveal the real time zone.
+Wrapped functions and returned objects now match the native shapes. /cdn-cgi/trace
+requests are sent as the page made them and only the loc and ip lines are replaced.
+No new permissions.
 
 WHAT CHANGED IN 5.1.3
 Language is now a separate choice (real, English, the chosen place or typed). A new

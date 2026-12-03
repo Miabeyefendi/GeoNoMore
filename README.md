@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Files attached to each release, built from this repository with `node src/tools/build.js`, plain JavaScript, not minified:
 
-| File | What it is | SHA-256 (5.1.3) |
+| File | What it is | SHA-256 (5.2.0) |
 |---|---|---|
-| `geonomore-chromium-5.1.3.zip` | Package for Chrome, Edge, Brave and Opera | `720e8eedb979955352045eb3e9156a9dc9d26b4fad1fe1e953fb4d5d06330f3a` |
-| `geonomore-firefox-5.1.3.zip` | Package for Firefox and Firefox for Android | `5b2f2ebdac8b6bd25948f69997389f3c5471295416f265f257725ce084316b70` |
-| `geonomore-5.1.3-source.zip` | Source package for store review, see [BUILD.md](./docs/guides/BUILD.md) | `d7b28112cff40bb54a1ceb347a621ee32a7154cacb84af7a6e9086110557a9c0` |
+| `geonomore-chromium-5.2.0.zip` | Package for Chrome, Edge, Brave and Opera | `79bb0424f259b099353207ff316923f6992ebf0c23c9f103ec1be8155a779d5a` |
+| `geonomore-firefox-5.2.0.zip` | Package for Firefox and Firefox for Android | `9e4ff9da0127d0684b8305b33e56e340589bd61d82ca2a19b27a5145b15dde3d` |
+| `geonomore-5.2.0-source.zip` | Source package for store review, see [BUILD.md](./docs/guides/BUILD.md) | `ba4b2a3e1dac958a3c19121e248169c019e42adf17fd2480484d1be0c2a94401` |
 
 </details>
 

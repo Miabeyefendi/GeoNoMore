@@ -113,6 +113,15 @@ window.__r = (async () => {
     const f = document.createElement('iframe'); document.body.appendChild(f);
     const w = f.contentWindow; res({ tz: w.Intl.DateTimeFormat().resolvedOptions().timeZone, lang: w.navigator.language });
   }));
+  // Hata yigininda uzanti adresi gorunuyor mu
+  await step('stack', () => { let s = ''; new Intl.DateTimeFormat(undefined, { get timeZone() { s = s || String(new Error().stack); return undefined; } }); return /extension:/.test(s); });
+  await step('audioWorklet', async () => {
+    const c = new OfflineAudioContext(1, 128, 44100);
+    const src = "class P extends AudioWorkletProcessor { constructor() { super(); this.port.postMessage(new Date(2026, 0, 15).getTimezoneOffset()); } process() { return false; } } registerProcessor('p', P);";
+    await c.audioWorklet.addModule(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    const n = new AudioWorkletNode(c, 'p');
+    return new Promise(res => { n.port.onmessage = e => res(e.data); c.startRendering(); setTimeout(() => res('TIMEOUT'), 4000); });
+  });
   await step('headers', () => fetch('/echo').then(r => r.json()));
   await step('webrtc', () => new Promise(res => {
     try {
@@ -199,6 +208,9 @@ function judge(R) {
   const priv = Array.isArray(R.webrtc) && R.webrtc.some(s => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s));
   add('webrtc.private', !priv, R.webrtc);
   add('keyboard', R.keyboard === 'none' || R.keyboard === 'qw;[', R.keyboard);
+  add('stack.extUrl', R.stack === false, R.stack);
+  add('audioWorklet', R.audioWorklet === -540, R.audioWorklet);
+  add('extFile', R.extFile === 'blocked', R.extFile);
   add('intlNumber', String(R.intlNumber).startsWith(WANT.lang), R.intlNumber);
   return rows;
 }
@@ -231,6 +243,8 @@ function judge(R) {
       await S(500);
       const c = $('#country'); c.value = 'JP'; c.dispatchEvent(new Event('change', { bubbles: true })); await S(400);
       const ci = $('#city'); ci.value = 'Tokyo'; ci.dispatchEvent(new Event('change', { bubbles: true })); await S(400);
+      // Yeni kurulum gercek dili koruyor; dil sizintisi da olculsun diye sahte yer
+      const m = $('#localeMode'); m.value = 'place'; m.dispatchEvent(new Event('change', { bubbles: true })); await S(600);
       if ($('#power').getAttribute('aria-pressed') !== 'true') $('#power').click();
       await S(1200);
       return $('#idPlace').textContent + ' / ' + $('#runstate').textContent;`));
@@ -242,6 +256,8 @@ function judge(R) {
     const R = await evalIn(p, 'return await window.__r;');
     // GNM_DEBUG: sayfada ek ifade calistir (teshis icin)
     if (process.env.GNM_DEBUG) console.log('debug: ' + JSON.stringify(await evalIn(p, process.env.GNM_DEBUG)));
+    // Sayfa, uzantinin dosyasini sabit adresinden okuyabiliyor mu
+    R.extFile = await evalIn(p, `try { return 'READABLE ' + (await fetch('chrome-extension://${id}/content/fallback.js')).status; } catch (e) { return 'blocked'; }`);
     p.close();
     fs.writeFileSync(path.join(os.tmpdir(), 'gnm-leak-result.json'), JSON.stringify(R, null, 1));
     const rows = judge(R);

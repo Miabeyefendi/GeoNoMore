@@ -67,6 +67,7 @@ function bridge(config, origin, opts) {
   ctx.addEventListener = (type, fn) => { handlers[type] = fn; };
   ctx.postMessage = () => { open++; };
   ctx.window = ctx;
+  if (opts.now) vm.runInContext('Date.now = function () { return ' + opts.now + '; };', ctx);
   ctx.chrome = {
     runtime: { sendMessage(m) { relayed.push(m); }, lastError: null },
     extension: { inIncognitoContext: !!opts.incognito },
@@ -99,10 +100,13 @@ const ok = () => { n++; };
   ['SECRETKEY', 'harita.example', 'bank.example', 'other.example', 'Home', 'Office', '41.1234',
     'tilesCustom', 'siteList', 'activePreset', '"city"', '"country"', '"language"', '"theme"'
   ].forEach(x => assert.ok(s.indexOf(x) < 0, 'sayfaya gitmemeli: ' + x));
+  // Koordinat, rota, zamanlama, kayitli yer ve site kurali hic gitmiyor
+  ['"lat"', '"lon"', '35.68', '139.69', '51.5', '48.8566', 'presets', 'siteProfiles', 'override',
+    'schedule', '"points"', 'privacy', 'accuracyMode'
+  ].forEach(x => assert.ok(s.indexOf(x) < 0, 'sayfaya gitmemeli: ' + x));
   const c = JSON.parse(s);
-  assert.deepStrictEqual(c.siteProfiles.map(r => r.pattern), ['test.example'], 'yalniz bu adrese uyan kural');
-  assert.deepStrictEqual(Object.keys(c.presets), ['p0'], 'yalniz zamanlamanin kullandigi yer, adsiz');
-  assert.strictEqual(c.override, undefined, 'baska siteye ait gecici kilma gitmemeli');
+  assert.deepStrictEqual(c.prof, { timeZone: 'Europe/London', locale: 'ja-JP' }, 'yalniz su anki dilim ve dil');
+  assert.ok(c.until > Date.now() - 1000 && c.until <= Date.now() + 61000, 'zamanlama acikken sinir bildirilmeli');
   assert.strictEqual(c.fpCanvas, true, 'parmak izi bayragi gitmeli');
   ok();
 }
@@ -123,8 +127,7 @@ const ok = () => { n++; };
   ok();
 });
 
-// 4. Suzulmus ayarla motor, tam ayardaki ile ayni sonucu vermeli: yoksa sayfa
-// kullanicinin secmedigi bir yeri gorur.
+// 4. Sayfanin istedigi konum ve aldigi dilim, tam ayarla motorun verdigi olmali.
 {
   const cases = {
     'site kurali': ['https://test.example', FULL],
@@ -138,13 +141,28 @@ const ok = () => { n++; };
   };
   Object.keys(cases).forEach(name => {
     const [origin, full] = cases[name];
-    const page = cfgOf(bridge(full, origin));
     [NOW, NOW + 3600000, NOW + 86400000].forEach(t => {
-      assert.deepStrictEqual(E.resolve(page, t, origin), E.resolve(full, t, origin), name + ' @' + t);
-      assert.deepStrictEqual(E.position(page, t, origin), E.position(full, t, origin), name + ' konum @' + t);
+      const b = bridge(full, origin, { now: t });
+      const page = cfgOf(b);
+      assert.strictEqual(page.prof.timeZone, E.resolve(full, t, origin).timeZone, name + ' dilim @' + t);
+      b.handlers['KANALp']({ detail: JSON.stringify({ __gnm: 3, id: 9 }) });
+      const reply = b.sent[b.sent.length - 1].msg;
+      assert.deepStrictEqual(reply.pos, JSON.parse(JSON.stringify(E.position(full, t, origin))), name + ' konum @' + t);
     });
+    assert.strictEqual(!!cfgOf(bridge(full, origin)).moving, name === 'hareket', name);
     ok();
   });
+  // Sinir gecildi: sayfa soruyor, guncel dilim donuyor; kapaliyken cevap yok
+  const b = bridge(FULL, 'https://baska.example', { now: NOW });
+  b.handlers['KANALp']({ detail: JSON.stringify({ __gnm: 5 }) });
+  const m = b.sent[b.sent.length - 1].msg;
+  assert.strictEqual(m.__gnm, 6);
+  assert.strictEqual(m.prof.timeZone, E.resolve(FULL, NOW, 'https://baska.example').timeZone);
+  const off = bridge(Object.assign({}, FULL, { enabled: false }), 'https://baska.example');
+  const count = off.sent.length;
+  off.handlers['KANALp']({ detail: JSON.stringify({ __gnm: 5 }) });
+  assert.strictEqual(off.sent.length, count);
+  ok();
 }
 
 // 5. "Buradayim" yalniz kanaldan; sayfa kanal adini bilmeden hicbir sey isteyemez.
@@ -190,7 +208,10 @@ const ok = () => { n++; };
   assert.strictEqual(b.sent[b.sent.length - 1].msg.active, true, 'listedeki sitenin bos cercevesi acik olmali');
   b.handlers['KANALp']({ detail: JSON.stringify({ __gnm: 3, id: 1 }) });
   assert.strictEqual(b.realAsked(), 0, 'gercek konum istenmemeli');
-  assert.deepStrictEqual(b.sent[0].msg.cfg.siteProfiles.map(r => r.pattern), ['test.example']);
+  // Miras alinan adrese gore site kurali uygulaniyor
+  const reply = b.sent[b.sent.length - 1].msg;
+  assert.ok(Math.abs(reply.pos.latitude - 51.5) < 1, 'site kuralindaki yer verilmeli: ' + JSON.stringify(reply));
+  assert.strictEqual(b.sent[0].msg.cfg.prof.timeZone, 'Europe/London');
   const ex = Object.assign({}, FULL, { siteMode: 'except', siteList: ['test.example'] });
   assert.strictEqual(bridge(ex, 'null', { windowOrigin: 'https://test.example' }).sent.pop().msg.active, false, 'haric sitenin cercevesi de haric');
   ok();

@@ -33,6 +33,20 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 ---
 
+## [5.2.0] - 2026-12-03
+
+### Changed
+
+- The location a page gets is now worked out outside the page. The page no longer receives your chosen coordinates, route, saved places, site rules or schedule.
+- Cloudflare trace requests (`/cdn-cgi/trace`) now go to the site as usual, and only the country and IP lines of the answer are replaced. Before, the whole answer was made up.
+
+### Security
+
+- In Chrome, Edge and Brave, a `<geolocation>` button on a page could still read your real location.
+- Audio worklets, and shared workers started from `blob:` or `data:` addresses, could read your real time zone and language.
+- In Firefox, the date function of XSLT could read your real time and time zone.
+- Sites had a harder time ruling out GeoNoMore than they should: marker properties are gone, error messages no longer contain the extension address, in Chrome based browsers the extension file can no longer be read from a fixed address, and replaced browser functions and location results now look like the originals.
+
 ## [5.1.3] - 2026-12-03
 
 ### Added
@@ -109,7 +123,8 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 <!-- Keep this link block at the bottom and add one line per release. -->
 
-[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.1.3...HEAD
+[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.2.0...HEAD
+[5.2.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.0
 [5.1.3]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.3
 [5.1.2]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.2
 [5.1.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.1

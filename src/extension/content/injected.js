@@ -130,17 +130,142 @@ function gnmInjected(makeEngine, tokenArg) {
     } catch (e) { /* yoksay */ }
   }
 
-  // "Bu pencereye yama girdi" işareti. __gnmOK silindikten sonra da gerekiyor:
-  // yedek harici betik ikinci kez çalışırsa her şeyi tekrar yamalamasın.
-  // Symbol, sayfa kodunun rastgele denk gelmeyeceği bir anahtar ve
-  // Object.keys ile listelenmiyor.
-  var GNM_MARK = typeof Symbol === 'function' ? Symbol['for']('gnm.patched') : '__gnmPatched';
-  try { window[GNM_MARK] = 1; } catch (e) { /* yoksay */ }
-  // Ayri isaret: "ust pencere bu cerceveyi sertlestirdi". GNM_MARK cercevenin
-  // KENDI yamasi da koyuyor (Chrome'da match_origin_as_fallback ile about:blank
-  // cerceveye de giriyor); ikisi tek isaretken ust pencere "zaten yapilmis"
-  // sanip cikiyordu, cerceve ise ayarini beklerken gercek dilimi veriyordu.
-  var GNM_HARD = typeof Symbol === 'function' ? Symbol['for']('gnm.hardened') : '__gnmHardened';
+  // --- gorunus ------------------------------------------------------------
+  // Yamaladiklarimiz sayfaya yerlileri gibi gorunmeli: ayni ad, ayni parametre
+  // sayisi, prototype yok, toString "[native code]". Asillarin ad ve uzunlugu
+  // hicbir sey yamalanmadan ONCE kaydediliyor; sekil en sonda tek yerden
+  // veriliyor (polish).
+  var rApply = typeof Reflect !== 'undefined' ? Reflect.apply : null;
+  var rawToString = Function.prototype.toString;
+  // Yerli metin bicimi tarayiciya gore degisiyor (Firefox cok satirli)
+  var NATIVE_TEXT = String(rawToString.call(Math.abs)).split('abs');
+  var faked = new WeakMap();
+  function pretendNative(fn, name) {
+    if (typeof fn === 'function') faked.set(fn, NATIVE_TEXT.join(name));
+    return fn;
+  }
+
+  var TARGETS = [
+    ['Date.prototype', ['getTimezoneOffset', 'getFullYear', 'getMonth', 'getDate', 'getDay', 'getHours',
+      'getMinutes', 'getSeconds', 'getMilliseconds', 'toString', 'toDateString', 'toTimeString',
+      'toLocaleString', 'toLocaleDateString', 'toLocaleTimeString']],
+    ['Number.prototype', ['toLocaleString']],
+    ['BigInt.prototype', ['toLocaleString']],
+    ['String.prototype', ['localeCompare', 'toLocaleUpperCase', 'toLocaleLowerCase']],
+    ['Function.prototype', ['toString']],
+    ['Geolocation.prototype', ['getCurrentPosition', 'watchPosition', 'clearWatch']],
+    ['GeolocationPosition.prototype', ['coords', 'timestamp', 'toJSON']],
+    ['GeolocationCoordinates.prototype', ['latitude', 'longitude', 'altitude', 'accuracy',
+      'altitudeAccuracy', 'heading', 'speed', 'toJSON']],
+    ['HTMLGeolocationElement.prototype', ['position']],
+    ['Permissions.prototype', ['query']],
+    ['PermissionStatus.prototype', ['state']],
+    ['Navigator.prototype', ['language', 'languages', 'hardwareConcurrency', 'deviceMemory',
+      'maxTouchPoints', 'globalPrivacyControl']],
+    ['NetworkInformation.prototype', ['effectiveType', 'rtt', 'downlink', 'saveData']],
+    ['BatteryManager.prototype', ['charging', 'level', 'chargingTime', 'dischargingTime']],
+    ['MediaDevices.prototype', ['enumerateDevices']],
+    ['KeyboardLayoutMap.prototype', ['get', 'has', 'keys', 'values', 'entries', 'forEach', 'size',
+      typeof Symbol === 'function' ? Symbol.iterator : 'iterator']],
+    ['SpeechSynthesis.prototype', ['getVoices']],
+    ['SpeechSynthesisVoice.prototype', ['default']],
+    ['Screen.prototype', ['width', 'height', 'availWidth', 'availHeight', 'availLeft', 'availTop',
+      'colorDepth', 'pixelDepth']],
+    ['', ['fetch', 'open', 'devicePixelRatio']],
+    ['XMLHttpRequest.prototype', ['open', 'send', 'responseText', 'response']],
+    ['HTMLCanvasElement.prototype', ['toDataURL', 'toBlob']],
+    ['CanvasRenderingContext2D.prototype', ['getImageData', 'measureText']],
+    ['WebGLRenderingContext.prototype', ['getExtension', 'getSupportedExtensions']],
+    ['WebGL2RenderingContext.prototype', ['getExtension', 'getSupportedExtensions']],
+    ['AudioBuffer.prototype', ['getChannelData']],
+    ['AnalyserNode.prototype', ['getFloatFrequencyData', 'getFloatTimeDomainData']],
+    ['Element.prototype', ['getBoundingClientRect']],
+    ['Document.prototype', ['lastModified']],
+    ['SVGTextContentElement.prototype', ['getComputedTextLength', 'getSubStringLength']],
+    ['HTMLIFrameElement.prototype', ['contentWindow', 'contentDocument']],
+    ['PerformanceResourceTiming.prototype', ['serverTiming', 'toJSON']],
+    ['PerformanceNavigationTiming.prototype', ['toJSON']],
+    ['Worklet.prototype', ['addModule']],
+    ['XSLTProcessor.prototype', ['importStylesheet']]
+  ];
+
+  function holder(win, path) {
+    try {
+      return path ? path.split('.').reduce(function (o, k) { return o && o[k]; }, win) : win;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  var PARTS = ['value', 'get', 'set'];
+  function eachTarget(win, fn) {
+    TARGETS.forEach(function (t) {
+      var obj = holder(win, t[0]);
+      if (!obj) return;
+      t[1].forEach(function (key) {
+        var d;
+        try { d = Object.getOwnPropertyDescriptor(obj, key); } catch (e) { return; }
+        if (d) fn(obj, key, d, t[0] + ' ' + String(key));
+      });
+    });
+  }
+
+  var meta = {};
+  eachTarget(window, function (obj, key, d, id) {
+    PARTS.forEach(function (part) {
+      var f = d[part];
+      if (typeof f === 'function') {
+        meta[id + ' ' + part] = { name: f.name, length: f.length, text: String(rawToString.call(f)) };
+      }
+    });
+  });
+
+  var shapes = new WeakMap(), shaped = new WeakSet();
+  function shape(fn, name, length, text) {
+    var s = shapes.get(fn);
+    if (s) return s;
+    // Yontem sozdizimi: prototype'i yok ve new ile cagrilamiyor, yerliler gibi
+    s = ({ m() { return rApply(fn, this, arguments); } }).m;
+    try {
+      Object.defineProperty(s, 'length', { value: length, configurable: true });
+      Object.defineProperty(s, 'name', { value: name, configurable: true });
+    } catch (e) { /* yoksay */ }
+    shapes.set(fn, s);
+    shaped.add(s);
+    // Yerlinin kendi metni varsa o: Firefox erisimci metnine "get " yazmiyor
+    faked.set(s, text && /\[native code\]/.test(text) ? text : NATIVE_TEXT.join(name));
+    return s;
+  }
+
+  // Bizim yazdigimiz mi: yerli metni olmayan ve henuz sekil verilmemis
+  function ours(f) {
+    return typeof f === 'function' && !shaped.has(f) &&
+      !/\{\s*\[native code\]\s*\}\s*$/.test(rawToString.call(f));
+  }
+
+  function polish(win) {
+    if (!rApply) return;
+    eachTarget(win, function (obj, key, d, id) {
+      var next = {}, changed = false;
+      PARTS.forEach(function (part) {
+        var f = d[part];
+        if (!ours(f)) return;
+        var m = meta[id + ' ' + part];
+        var label = typeof key === 'symbol' ? 'entries' : key;
+        var name = (m && m.name) || (part === 'value' ? label : part + ' ' + label);
+        var length = m ? m.length : part === 'set' ? 1 : part === 'get' ? 0 : f.length;
+        next[part] = shape(f, name, length, m && m.text);
+        changed = true;
+      });
+      if (changed) {
+        try { Object.defineProperty(obj, key, next); } catch (e) { /* yoksay */ }
+      }
+    });
+  }
+
+  // Ust pencere bu cerceveyi sertlestirdi mi. Sayfanin gorebilecegi bir isaret
+  // birakilmiyor; anahtar cercevenin kendi Function'i (gezinince yenisi gelir).
+  var hardenedRealms = new WeakSet();
 
   LOG.add('patch', 'install', {
     origin: ORIGIN,
@@ -248,11 +373,15 @@ function gnmInjected(makeEngine, tokenArg) {
       return;
     }
 
+    if (d.__gnm === 6) {
+      if (cfg) { cfg.prof = d.prof; cfg.until = d.until; }
+      return;
+    }
+
     if (d.__gnm !== 1) return;
 
     cfg = d.cfg || null;
     gotConfig = true;
-    resolved = null;
 
     // Konumda mesaja doğrudan uyuyoruz: sayfa "kapalıyım" diye taklit etse bile
     // köprü kararı yeniden veriyor, taklitten bir şey kazanamıyor.
@@ -289,64 +418,133 @@ function gnmInjected(makeEngine, tokenArg) {
     if (gotConfig) setTimeout(fn, 0); else pending.push(fn);
   }
 
-  var resolved = null;
-  var resolvedUntil = Infinity;
-
+  // Su anki saat dilimi ve dil, kopruden hazir geliyor. Sinir gecildiyse
+  // yeniden soruluyor; kanal olaylari eszamanli, cevap donmeden once yazilmis olur.
   function prof() {
-    var now = RealDate.now();
-    if (!resolved || now >= resolvedUntil) {
-      resolved = E.resolve(cfg, now, ORIGIN);
-      var ov = cfg && cfg.override;
-      resolvedUntil = ov && ov.until !== 'browser' && ov.expiresAt > now
-        ? ov.expiresAt : Infinity;
+    if (cfg && cfg.until && RealDate.now() >= cfg.until) {
+      cfg.until = null;
+      toBridge({ __gnm: 5 });
     }
-    return resolved;
+    return (cfg && cfg.prof) || {};
   }
 
   // --- konum ---------------------------------------------------------------
+  // Konumu kopru hesapliyor (ya da kapaliysa gercegini aliyor). Sayfa
+  // dunyasinda merkez, rota ve zamanlama bulunmuyor.
+
+  // Gercek tipler: instanceof ve toString yerlisiyle ayni olsun diye nesneler
+  // gercek prototiplerden kuruluyor, okuyucular bu tablolara bakiyor.
+  var posData = new WeakMap(), coordData = new WeakMap();
+  var COORDS = ['latitude', 'longitude', 'altitude', 'accuracy', 'altitudeAccuracy', 'heading', 'speed'];
+  var PosProto = window.GeolocationPosition && window.GeolocationPosition.prototype;
+  var CoordProto = window.GeolocationCoordinates && window.GeolocationCoordinates.prototype;
+
+  function patchPositionTypes(win) {
+    var P = win.GeolocationPosition && win.GeolocationPosition.prototype;
+    var C = win.GeolocationCoordinates && win.GeolocationCoordinates.prototype;
+    var over = function (proto, name, table) {
+      var d = proto && Object.getOwnPropertyDescriptor(proto, name);
+      if (!d || !d.get) return;
+      Object.defineProperty(proto, name, {
+        configurable: true, enumerable: d.enumerable,
+        get: function () {
+          var own = table.get(this);
+          return own ? own[name] : d.get.call(this);
+        }
+      });
+    };
+    var json = function (proto, table, make) {
+      var orig = proto && proto.toJSON;
+      if (typeof orig !== 'function') return;
+      proto.toJSON = function () {
+        var own = table.get(this);
+        return own ? make(own) : orig.call(this);
+      };
+    };
+    COORDS.forEach(function (n) { over(C, n, coordData); });
+    over(P, 'coords', posData);
+    over(P, 'timestamp', posData);
+    json(C, coordData, function (own) { return Object.assign({}, own); });
+    json(P, posData, function (own) {
+      return { coords: Object.assign({}, coordData.get(own.coords)), timestamp: own.timestamp };
+    });
+  }
+  patchPositionTypes(window);
 
   function wrap(p, timestamp) {
-    // Bilinçli sadelik: düz nesne. instanceof GeolocationPosition kontrolü yapan siteler
-    // bunu yakalar, sertleştirme sırasında gerçek prototiple sarılacak.
-    return {
-      coords: {
-        latitude: p.latitude,
-        longitude: p.longitude,
-        accuracy: p.accuracy,
-        altitude: p.altitude === undefined ? null : p.altitude,
-        altitudeAccuracy: p.altitudeAccuracy === undefined ? null : p.altitudeAccuracy,
-        heading: p.heading === undefined ? null : p.heading,
-        speed: p.speed === undefined ? null : p.speed
-      },
-      timestamp: timestamp || RealDate.now()
+    var c = {
+      latitude: p.latitude,
+      longitude: p.longitude,
+      accuracy: p.accuracy,
+      altitude: p.altitude === undefined ? null : p.altitude,
+      altitudeAccuracy: p.altitudeAccuracy === undefined ? null : p.altitudeAccuracy,
+      heading: p.heading === undefined ? null : p.heading,
+      speed: p.speed === undefined ? null : p.speed
     };
+    var at = timestamp || RealDate.now();
+    if (!PosProto || !CoordProto) return { coords: c, timestamp: at };
+    var coords = Object.create(CoordProto);
+    coordData.set(coords, c);
+    var pos = Object.create(PosProto);
+    posData.set(pos, { coords: coords, timestamp: at });
+    return pos;
   }
 
-  // Konumu üret: açıksak burada hesaplanıyor, kapalıysak köprüden isteniyor.
+  // Açıksak köprü sahtesini hemen, kapalıysak gerçeğini sonra veriyor.
   function getPosition(options, ok, fail) {
-    if (isActive && cfg) {
-      var p = E.position(cfg, RealDate.now(), ORIGIN);
-      LOG.add('patch', 'geo.fake', {
-        origin: ORIGIN, lat: p.latitude, lon: p.longitude,
-        acc: p.accuracy, exact: !!prof().exact
-      });
-      ok(wrap(p));
-      return;
-    }
-
     // "Kapaliyken gercek konumu da verme" secenegi. Sitenin gercek konumu
     // almasindansa izin reddedilmis gibi davranmasi.
-    if (cfg && cfg.denyWhenOff) {
+    if (!isActive && cfg && cfg.denyWhenOff) {
       LOG.add('patch', 'geo.denied', { origin: ORIGIN });
       if (fail) fail({ code: 1, message: 'User denied Geolocation', PERMISSION_DENIED: 1 });
       return;
     }
 
+    var faking = isActive;
     askBridge(options, function (pos, err, ts) {
-      if (pos) ok(wrap(pos, ts));
-      else if (fail) fail(err || { code: 2, message: 'GeoNoMore: no position' });
+      if (pos) {
+        // Yalniz sahte konum kaydediliyor
+        if (faking) {
+          LOG.add('patch', 'geo.fake', {
+            origin: ORIGIN, lat: pos.latitude, lon: pos.longitude, acc: pos.accuracy
+          });
+        }
+        ok(wrap(pos, ts));
+      } else if (fail) fail(err || { code: 2, message: 'GeoNoMore: no position' });
     });
   }
+
+  // <geolocation> etiketi (Chrome 144+) konumu kendi `position` ozelliginden
+  // veriyor; Geolocation API'sine hic ugramiyor ve GERCEK konumu aliyordu.
+  // Okuma eszamanli: acikken kopru ayni olay icinde cevap veriyor.
+  function fakeNow() {
+    var out = null;
+    askBridge(null, function (p) { if (p) out = wrap(p); });
+    return out;
+  }
+  var elementPos = new WeakMap();
+  function patchGeoElement(win) {
+    var P = win.HTMLGeolocationElement && win.HTMLGeolocationElement.prototype;
+    var d = P && Object.getOwnPropertyDescriptor(P, 'position');
+    if (!d || !d.get) return;
+    Object.defineProperty(P, 'position', {
+      configurable: true, enumerable: d.enumerable,
+      get: function () {
+        var real = d.get.call(this);
+        if (!real) return real;
+        if (!gotConfig) return null;     // ayar gelmeden gercegi verilmez
+        if (!isActive) return cfg && cfg.denyWhenOff ? null : real;
+        // Tarayici yeni konum verene kadar ayni nesne, yerlisi gibi
+        var seenPos = elementPos.get(real);
+        if (!seenPos || (cfg && cfg.moving)) {
+          seenPos = fakeNow();
+          if (seenPos) elementPos.set(real, seenPos);
+        }
+        return seenPos;
+      }
+    });
+  }
+  patchGeoElement(window);
 
   var watches = Object.create(null);
   var nextWatchId = 1;
@@ -389,8 +587,7 @@ function gnmInjected(makeEngine, tokenArg) {
         };
         tick();
         // Hareket varken konum sürekli değişiyor, seyrek haber kopuk iz bırakır.
-        var moving = isActive && cfg && cfg.motion && cfg.motion.on &&
-          (cfg.motion.points || []).length > 1;
+        var moving = isActive && cfg && cfg.moving;
         var every = cfg && isFinite(cfg.watchInterval) ? cfg.watchInterval * 1000 : 5000;
         watches[id] = setInterval(tick, moving ? Math.min(1000, every) : every);
       });
@@ -428,10 +625,23 @@ function gnmInjected(makeEngine, tokenArg) {
   // Kapalıyken dokunmuyoruz, gerçek izin durumu geçerli olsun.
   var PermProto = window.Permissions && window.Permissions.prototype;
   if (navigator.permissions && navigator.permissions.query) {
-    var origQuery = navigator.permissions.query.bind(navigator.permissions);
+    // Gercek PermissionStatus donuyor, yalniz `state` okumasi degisiyor
+    var rawQuery = navigator.permissions.query;
+    var grantedStatus = new WeakSet();
+    var StatusProto = window.PermissionStatus && window.PermissionStatus.prototype;
+    var stateDesc = StatusProto && Object.getOwnPropertyDescriptor(StatusProto, 'state');
+    if (stateDesc && stateDesc.get) {
+      Object.defineProperty(StatusProto, 'state', {
+        configurable: true, enumerable: stateDesc.enumerable,
+        get: function () { return grantedStatus.has(this) ? 'granted' : stateDesc.get.call(this); }
+      });
+    }
     var patchedQuery = function (desc) {
       if (isActive && desc && desc.name === 'geolocation') {
         LOG.add('patch', 'perm.query', { origin: ORIGIN, answer: 'granted' });
+        if (stateDesc && stateDesc.get) {
+          return rawQuery.apply(this, arguments).then(function (s) { grantedStatus.add(s); return s; });
+        }
         return Promise.resolve({
           name: 'geolocation',
           state: 'granted',
@@ -441,7 +651,7 @@ function gnmInjected(makeEngine, tokenArg) {
           dispatchEvent: function () { return false; }
         });
       }
-      return origQuery(desc);
+      return rawQuery.apply(this, arguments);
     };
 
     if (PermProto) {
@@ -512,6 +722,7 @@ function gnmInjected(makeEngine, tokenArg) {
   // Sarilan yapicinin yerine gecerken prototype.constructor da degismeli:
   // `new (new Intl.DateTimeFormat().constructor)()` tek satirda ASIL yapiciyi,
   // yani gercek saat dilimini ve dili veriyordu.
+  // Ad, uzunluk, sabit uyeler ve prototype bayraklari da yerlisinden aliniyor.
   function adopt(Patched, Orig) {
     Patched.prototype = Orig.prototype;
     try {
@@ -519,6 +730,18 @@ function gnmInjected(makeEngine, tokenArg) {
         value: Patched, writable: true, configurable: true
       });
     } catch (e) { /* yoksay */ }
+    try {
+      Object.defineProperty(Patched, 'name', { value: Orig.name, configurable: true });
+      Object.defineProperty(Patched, 'length', { value: Orig.length, configurable: true });
+      Object.getOwnPropertyNames(Orig).forEach(function (k) {
+        if (/^(length|name|prototype|arguments|caller)$/.test(k)) return;
+        Object.defineProperty(Patched, k, Object.getOwnPropertyDescriptor(Orig, k));
+      });
+      var parent = Object.getPrototypeOf(Orig);
+      if (parent) Object.setPrototypeOf(Patched, parent);
+      Object.defineProperty(Patched, 'prototype', { writable: false });
+    } catch (e) { /* yoksay */ }
+    pretendNative(Patched, Orig.name);
   }
 
   // Intl.DateTimeFormat: saat dilimi verilmemişse profilinkini koy.
@@ -530,10 +753,10 @@ function gnmInjected(makeEngine, tokenArg) {
     var opts = Object.assign({}, options);
     var tz = activeTz();
     if (tz && !opts.timeZone) opts.timeZone = tz;
-    return new OrigDTF(localeArg(locales), opts);
+    var args = [localeArg(locales), opts];
+    return new.target ? Reflect.construct(OrigDTF, args, new.target) : OrigDTF.apply(this, args);
   }
   adopt(PatchedDTF, OrigDTF);
-  PatchedDTF.supportedLocalesOf = OrigDTF.supportedLocalesOf.bind(OrigDTF);
   Intl.DateTimeFormat = PatchedDTF;
 
   var origOffset = RealDate.prototype.getTimezoneOffset;
@@ -743,18 +966,13 @@ function gnmInjected(makeEngine, tokenArg) {
     var Orig = G.Intl && G.Intl[name];
     if (typeof Orig !== 'function') return;
 
-    // new'siz de çağrılabiliyor (NumberFormat), sınıf olanlar new istiyor.
-    // İçeride hep new kullanmak ikisini de karşılıyor: yapıcı nesne döndürünce
-    // new de o nesneyi veriyor.
+    // new'siz cagri yerlisine gidiyor: NumberFormat calisir, siniflar yerli
+    // TypeError'u atar.
     function Patched(locales, options) {
-      return new Orig(localeArg(locales), options);
+      var args = [localeArg(locales), options];
+      return new.target ? Reflect.construct(Orig, args, new.target) : Orig.apply(this, args);
     }
     adopt(Patched, Orig);
-    if (Orig.supportedLocalesOf) {
-      Patched.supportedLocalesOf = Orig.supportedLocalesOf.bind(Orig);
-    }
-    try { Object.defineProperty(Patched, 'name', { value: name, configurable: true }); }
-    catch (e) { /* yoksay */ }
 
     G.Intl[name] = Patched;
   }
@@ -788,7 +1006,7 @@ function gnmInjected(makeEngine, tokenArg) {
   // adayı hiç üretilmiyor, ama TURN sunucusu olmayan bir görüşme de hiç
   // kurulamıyor. O yüzden kendi düğmesinde ve varsayılan kapalı.
 
-  function wrapRTC(G, name, mark) {
+  function wrapRTC(G, name) {
     var Orig = G[name];
     if (typeof Orig !== 'function') return;
     // Chrome'da webkitRTCPeerConnection AYNI nesne: ikinci kez sarmak
@@ -803,16 +1021,11 @@ function gnmInjected(makeEngine, tokenArg) {
         config = Object.assign({}, config);
         config.iceTransportPolicy = 'relay';
       }
-      return new Orig(config, constraints);
+      if (!new.target) return Orig.apply(this, arguments);
+      return Reflect.construct(Orig, [config, constraints], new.target);
     }
     adopt(PatchedRTC, Orig);
-    if (typeof Orig.generateCertificate === 'function') {
-      PatchedRTC.generateCertificate = Orig.generateCertificate.bind(Orig);
-    }
-    try { Object.defineProperty(PatchedRTC, 'name', { value: name, configurable: true }); }
-    catch (e) { /* yoksay */ }
     G[name] = PatchedRTC;
-    if (mark) mark(PatchedRTC, name);
   }
   ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (n) { wrapRTC(window, n); });
 
@@ -845,16 +1058,21 @@ function gnmInjected(makeEngine, tokenArg) {
 
   // Servisler farklı alan adları kullanıyor. Hepsinin üstünü birden dolduruyoruz;
   // hangi anahtarı okurlarsa okusun tutarlı cevap alsınlar.
-  function ipGeoBody(kind) {
-    var p = E.position(cfg, RealDate.now(), ORIGIN);
-    var prf = prof();
-    var cc = cfg.cc || (prf.locale || 'en-US').split('-')[1] || 'US';
-    var lang = (prf.locale || 'en-US').split('-')[0];
+  function fakeCountry() {
+    return (cfg && cfg.cc) || (prof().locale || 'en-US').split('-')[1] || 'US';
+  }
 
-    var NL = String.fromCharCode(10);
-    if (kind === 'trace') {
-      return 'fl=0x0' + NL + 'loc=' + cc + NL + 'tz=' + (prf.timeZone || 'UTC') + NL;
-    }
+  // /cdn-cgi/trace her Cloudflare sitesinde var. Eskiden cevabin tamami uydurma
+  // uc satirdi (hem ele veriyor hem siteyi bozabiliyordu); gercek cevapta yalniz
+  // ulke ve IP satirlari degisiyor.
+  function traceText(text) {
+    return String(text).replace(/^loc=.*$/m, 'loc=' + fakeCountry()).replace(/^ip=.*$/m, 'ip=0.0.0.0');
+  }
+
+  function ipGeoBody(p) {
+    var prf = prof();
+    var cc = fakeCountry();
+    var lang = (prf.locale || 'en-US').split('-')[0];
 
     return JSON.stringify({
       ip: '0.0.0.0',
@@ -878,11 +1096,21 @@ function gnmInjected(makeEngine, tokenArg) {
       if (!kind) return origFetch.apply(this, arguments);
 
       LOG.add('patch', 'ipgeo.fetch', { origin: ORIGIN });
-      var body = ipGeoBody(kind);
-      return Promise.resolve(new Response(body, {
-        status: 200,
-        headers: { 'Content-Type': kind === 'trace' ? 'text/plain' : 'application/json' }
-      }));
+      if (kind === 'trace') {
+        return origFetch.apply(this, arguments).then(function (res) {
+          if (!res.ok) return res;
+          return res.clone().text().then(function (t) {
+            return new Response(traceText(t), { status: res.status, headers: res.headers });
+          });
+        });
+      }
+      return new Promise(function (resolve) {
+        askBridge(null, function (p) {
+          resolve(new Response(ipGeoBody(p || {}), {
+            status: 200, headers: { 'Content-Type': 'application/json' }
+          }));
+        });
+      });
     };
   }
 
@@ -890,31 +1118,48 @@ function gnmInjected(makeEngine, tokenArg) {
   if (typeof XHR === 'function') {
     var origOpen = XHR.prototype.open;
     var origSend = XHR.prototype.send;
+    var xhrKind = new WeakMap();   // nesnenin uzerinde iz birakmiyor
 
     XHR.prototype.open = function (method, url) {
-      this.__gnmKind = ipGeoOn() ? ipGeoTarget(url) : null;
+      xhrKind.set(this, ipGeoOn() ? ipGeoTarget(url) : null);
       return origOpen.apply(this, arguments);
     };
 
     XHR.prototype.send = function () {
       var xhr = this;
-      if (!xhr.__gnmKind) return origSend.apply(this, arguments);
+      if (xhrKind.get(this) !== 'json') return origSend.apply(this, arguments);
 
       LOG.add('patch', 'ipgeo.xhr', { origin: ORIGIN });
-      var body = ipGeoBody(xhr.__gnmKind);
       setTimeout(function () {
-        try {
-          Object.defineProperty(xhr, 'readyState', { value: 4, configurable: true });
-          Object.defineProperty(xhr, 'status', { value: 200, configurable: true });
-          Object.defineProperty(xhr, 'responseText', { value: body, configurable: true });
-          Object.defineProperty(xhr, 'response', { value: body, configurable: true });
-          if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange();
-          xhr.dispatchEvent(new Event('readystatechange'));
-          xhr.dispatchEvent(new Event('load'));
-          xhr.dispatchEvent(new Event('loadend'));
-        } catch (e) { /* sayfanın hatası */ }
+        askBridge(null, function (p) {
+          try {
+            var body = ipGeoBody(p || {});
+            Object.defineProperty(xhr, 'readyState', { value: 4, configurable: true });
+            Object.defineProperty(xhr, 'status', { value: 200, configurable: true });
+            Object.defineProperty(xhr, 'responseText', { value: body, configurable: true });
+            Object.defineProperty(xhr, 'response', { value: body, configurable: true });
+            if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange();
+            xhr.dispatchEvent(new Event('readystatechange'));
+            xhr.dispatchEvent(new Event('load'));
+            xhr.dispatchEvent(new Event('loadend'));
+          } catch (e) { /* sayfanın hatası */ }
+        });
       }, 0);
     };
+
+    // trace gercekten isteniyor, yalniz okunan metin degisiyor
+    ['responseText', 'response'].forEach(function (name) {
+      var d = Object.getOwnPropertyDescriptor(XHR.prototype, name);
+      if (!d || !d.get) return;
+      Object.defineProperty(XHR.prototype, name, {
+        configurable: true, enumerable: d.enumerable,
+        get: function () {
+          var v = d.get.call(this);
+          return xhrKind.get(this) === 'trace' && this.readyState === 4 && typeof v === 'string'
+            ? traceText(v) : v;
+        }
+      });
+    });
   }
 
   // --- sertleştirme --------------------------------------------------------
@@ -924,12 +1169,6 @@ function gnmInjected(makeEngine, tokenArg) {
   //
   // Bilinen sınır: ciddi anti-fraud (banka, bahis) yine yakalayabilir. Bu, ucuz
   // kontrolleri kapatır; kusursuz gizlenme sözü vermiyoruz.
-
-  var faked = new WeakMap();
-  function pretendNative(fn, name) {
-    if (typeof fn === 'function') faked.set(fn, name);
-    return fn;
-  }
 
   if (navigator.geolocation) {
     pretendNative(navigator.geolocation.getCurrentPosition, 'getCurrentPosition');
@@ -949,9 +1188,6 @@ function gnmInjected(makeEngine, tokenArg) {
   ['NumberFormat', 'Collator', 'PluralRules', 'RelativeTimeFormat', 'ListFormat',
     'DisplayNames', 'Segmenter', 'DurationFormat'].forEach(function (k) {
     pretendNative(Intl[k], k);
-  });
-  ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (k) {
-    pretendNative(window[k], k);
   });
   pretendNative(Number.prototype.toLocaleString, 'toLocaleString');
   if (window.BigInt) pretendNative(BigInt.prototype.toLocaleString, 'toLocaleString');
@@ -981,8 +1217,8 @@ function gnmInjected(makeEngine, tokenArg) {
 
   var origToString = Function.prototype.toString;
   Function.prototype.toString = function () {
-    var name = cfg && cfg.maskNative === false ? null : faked.get(this);
-    if (name) return 'function ' + name + '() { [native code] }';
+    var text = cfg && cfg.maskNative === false ? null : faked.get(this);
+    if (text) return text;
     return origToString.call(this);
   };
   pretendNative(Function.prototype.toString, 'toString');
@@ -1143,8 +1379,8 @@ function gnmInjected(makeEngine, tokenArg) {
   // kaynagini verirdi), yama metnin basina ekleniyor. Worker'in kendi actigi
   // worker'lar da ayni yoldan geciyor.
   //   - Trusted Types blob adresini reddederse
-  // SharedWorker ve ServiceWorker kapsam disi: blob adresi her sekmede farkli
-  // oldugu icin SharedWorker paylasilmaz olurdu, ServiceWorker blob kabul etmiyor.
+  // ServiceWorker kapsam disi: blob kabul etmiyor. SharedWorker asagida,
+  // yalniz blob: ve data: adresliler.
 
   var RealBlob = window.Blob;
   var RealURL = window.URL;
@@ -1201,6 +1437,17 @@ function gnmInjected(makeEngine, tokenArg) {
     }
   }
 
+  function workerSettings() {
+    return {
+      tz: activeTz(),
+      locale: activeLocale(),
+      intl: cfg.localeIntl !== false,
+      deep: cfg.tzDeep !== false,
+      mask: cfg.maskNative !== false,
+      origin: ORIGIN
+    };
+  }
+
   function workerScript(win, url, options) {
     if (!workerWanted()) return null;
     var href;
@@ -1211,14 +1458,109 @@ function gnmInjected(makeEngine, tokenArg) {
       make: blobUrl,
       forget: forget,
       read: readSync
-    }, href, !!(options && options.type === 'module'), {
-      tz: activeTz(),
-      locale: activeLocale(),
-      intl: cfg.localeIntl !== false,
-      deep: cfg.tzDeep !== false,
-      mask: cfg.maskNative !== false,
-      origin: ORIGIN
+    }, href, !!(options && options.type === 'module'), workerSettings());
+  }
+
+  // SharedWorker: yalniz blob: ve data: adresliler. http adresli olani sarmak
+  // her sekmeye ayri blob verir, sekmeler arasi paylasim bozulurdu. Ayni adres
+  // sayfa icinde ayni yeni adrese gidiyor ki paylasim surusun.
+  var sharedMade = new Map();
+  function wrapShared(win) {
+    var Orig = win.SharedWorker;
+    if (typeof Orig !== 'function' || typeof Reflect === 'undefined') return;
+    var S = function SharedWorker(url) {
+      if (!new.target) return Orig.apply(this, arguments);
+      var args = Array.prototype.slice.call(arguments);
+      var src = null;
+      try {
+        var href = new RealURL(String(args[0]), win.location.href).href;
+        if (/^(blob|data):/.test(href) && workerWanted()) {
+          var module = !!(args[1] && args[1].type === 'module');
+          var key = [href, module, activeTz(), activeLocale()].join(' ');
+          src = sharedMade.get(key) || workerScript(win, href, args[1]);
+          if (src) sharedMade.set(key, src);
+        }
+      } catch (e) { src = null; }
+      if (src) {
+        try { return Reflect.construct(Orig, [src].concat(args.slice(1)), new.target); }
+        catch (e) { LOG.add('patch', 'worker.error', { message: String(e && e.message || e) }); }
+      }
+      return Reflect.construct(Orig, args, new.target);
+    };
+    adopt(S, Orig);
+    win.SharedWorker = S;
+  }
+
+  // --- XSLT -----------------------------------------------------------------
+  // Firefox'un XSLT'sindeki EXSLT date:date-time() sistem saatini dilimiyle
+  // yaziyor. Cagri, stil sayfasinin KOPYASINDA profil saatiyle degistiriliyor.
+  // Sinir: <?xml-stylesheet?> ile acilan XML belgesi yamalanamiyor.
+  var EXSLT_DATE = 'http://exslt.org/dates-and-times';
+  function exsltNow(D) {
+    var d = new D(), two = function (n, w) { return String(n).padStart(w || 2, '0'); };
+    var off = -d.getTimezoneOffset(), a = Math.abs(off);
+    return two(d.getFullYear(), 4) + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + 'T' +
+      two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) + '.' +
+      two(d.getMilliseconds(), 3) + (off < 0 ? '-' : '+') + two(Math.floor(a / 60)) + ':' + two(a % 60);
+  }
+  function exsltRewrite(win, node) {
+    if (!activeTz()) return node;
+    if (String(new win.XMLSerializer().serializeToString(node)).indexOf(EXSLT_DATE) < 0) return node;
+    var copy = node.cloneNode(true);
+    var root = copy.documentElement || copy;
+    var all = [root].concat(Array.prototype.slice.call(root.getElementsByTagName('*')));
+    var now = "'" + exsltNow(win.Date) + "'";
+    all.forEach(function (el) {
+      Array.prototype.slice.call(el.attributes || []).forEach(function (at) {
+        var v = at.value.replace(/([A-Za-z_][\w.-]*):date-time\(\s*\)/g, function (m, prefix) {
+          return el.lookupNamespaceURI(prefix) === EXSLT_DATE ? now : m;
+        });
+        if (v !== at.value) at.value = v;
+      });
     });
+    return copy;
+  }
+  function patchXslt(win) {
+    var P = win.XSLTProcessor && win.XSLTProcessor.prototype;
+    var orig = P && P.importStylesheet;
+    if (!orig) return;
+    P.importStylesheet = function (node) {
+      var next = node;
+      try { next = exsltRewrite(win, node); } catch (e) { /* yoksay */ }
+      return orig.call(this, next);
+    };
+  }
+
+  // AudioWorklet kendi dunyasinda calisiyor ve gercek saat dilimini veriyordu.
+  // Ayni worklet'in modulleri ayni kapsami paylasiyor: sayfanin modulunden once
+  // yama modulu yukleniyor. CSP blob'u reddederse sayfanin modulu yine yuklenir.
+  var workletReady = new WeakMap();
+  function patchWorklet(win) {
+    var P = win.Worklet && win.Worklet.prototype;
+    var AW = win.AudioWorklet;
+    if (!P || typeof AW !== 'function' || typeof P.addModule !== 'function') return;
+    var orig = P.addModule;
+    var prepare = function (worklet) {
+      if (!workerWanted() || blobWorkers === false || typeof RealBlob !== 'function') return null;
+      var p = workletReady.get(worklet);
+      if (!p) {
+        var u = blobUrl(gnmWorkerHead(workerSettings()));
+        var done = function () { forget(u); };
+        p = orig.call(worklet, u).then(done, done);
+        workletReady.set(worklet, p);
+      }
+      return p;
+    };
+    P.addModule = function addModule(url) {
+      var self = this, args = arguments;
+      if (!(self instanceof AW)) return orig.apply(self, args);
+      var load = function () {
+        var p = prepare(self);
+        return p ? p.then(function () { return orig.apply(self, args); }) : orig.apply(self, args);
+      };
+      if (gotConfig) return load();
+      return new Promise(function (resolve) { pending.push(resolve); }).then(load);
+    };
   }
 
   function wrapWorker(win) {
@@ -1247,12 +1589,15 @@ function gnmInjected(makeEngine, tokenArg) {
       return Reflect.construct(Orig, args, new.target);
     };
     adopt(W, Orig);
-    try { Object.defineProperty(W, 'length', { value: 1 }); } catch (e) { /* yoksay */ }
     win.Worker = W;
-    pretendNative(W, 'Worker');
   }
 
-  try { wrapWorker(window); } catch (e) { LOG.add('patch', 'worker.error', { message: String(e) }); }
+  try {
+    wrapWorker(window);
+    wrapShared(window);
+    patchWorklet(window);
+    patchXslt(window);
+  } catch (e) { LOG.add('patch', 'worker.error', { message: String(e) }); }
 
   // --- parmak izi -----------------------------------------------------------
   //
@@ -1661,18 +2006,29 @@ function gnmInjected(makeEngine, tokenArg) {
     if (!win || win === window) return false;
     try {
       // Aynı kaynaklı değilse buraya erişim SecurityError atıyor
-      if (win[GNM_HARD]) return false;
-      if (!win.navigator || !win.document) return false;
-      win[GNM_HARD] = 1;
+      if (!win.navigator || !win.document || !win.Function) return false;
+      if (hardenedRealms.has(win.Function)) return false;
+      hardenedRealms.add(win.Function);
     } catch (e) {
       return false;
     }
     return true;
   }
 
-  // Cercevenin kendi yamasi var mi (kendi icerik betigi calismis)
+  // Cercevenin kendi yamasi var mi (kendi icerik betigi calismis): henuz
+  // dokunmadigimiz cercevede Date yerli degilse oyledir
   function ownPatch(win) {
-    try { return !!win[GNM_MARK]; } catch (e) { return false; }
+    try {
+      var f = win.Date.prototype.getTimezoneOffset;
+      return typeof f === 'function' && !/\{\s*\[native code\]\s*\}\s*$/.test(rawToString.call(f));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Ana penceredeki sekil verilmis tanim; yoksa ham olani
+  function mainDesc(name, fallback) {
+    return (NavProto && Object.getOwnPropertyDescriptor(NavProto, name)) || fallback;
   }
 
   function hardenFrame(win) {
@@ -1692,8 +2048,8 @@ function gnmInjected(makeEngine, tokenArg) {
       if (own) {
         var onp = win.Navigator && win.Navigator.prototype;
         if (onp) {
-          Object.defineProperty(onp, 'language', langDesc);
-          Object.defineProperty(onp, 'languages', langsDesc);
+          Object.defineProperty(onp, 'language', mainDesc('language', langDesc));
+          Object.defineProperty(onp, 'languages', mainDesc('languages', langsDesc));
         }
         if (win.Intl) win.Intl.DateTimeFormat = Intl.DateTimeFormat;
         if (win.Date && win.Date.prototype) {
@@ -1702,7 +2058,7 @@ function gnmInjected(makeEngine, tokenArg) {
             win.Date.prototype[k] = RealDate.prototype[k];
           });
         }
-        hideBoot(win);
+        // polish YOK: cercevenin kendi yamasi zaten sekil verdi
         LOG.add('patch', 'frame.sync', { origin: ORIGIN });
         return;
       }
@@ -1729,10 +2085,10 @@ function gnmInjected(makeEngine, tokenArg) {
 
       if (win.Intl) {
         win.Intl.DateTimeFormat = Intl.DateTimeFormat;
-        INTL_NAMES.forEach(function (n) { wrapIntl(win, n); pretendNative(win.Intl[n], n); });
+        INTL_NAMES.forEach(function (n) { wrapIntl(win, n); });
       }
       wrapLocaleMethods(win, pretendNative);
-      ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (n) { wrapRTC(win, n, pretendNative); });
+      ['RTCPeerConnection', 'webkitRTCPeerConnection'].forEach(function (n) { wrapRTC(win, n); });
 
       if (win.Date && win.Date.prototype) {
         win.Date.prototype.getTimezoneOffset = RealDate.prototype.getTimezoneOffset;
@@ -1761,10 +2117,16 @@ function gnmInjected(makeEngine, tokenArg) {
       // instanceof tutmaz. Cercevenin kendi aslini sariyoruz.
       gnmPatchTemporal(win.Temporal, activeTz, deepTz, localeArg, pretendNative);
       wrapWorker(win);
+      wrapShared(win);
+      patchWorklet(win);
+      patchXslt(win);
+      patchPositionTypes(win);
+      patchGeoElement(win);
       patchVoices(win);
       patchGpc(win);
       patchDevice(win);
       hideBoot(win);
+      polish(win);
 
       LOG.add('patch', 'frame.harden', { origin: ORIGIN });
     } catch (e) {
@@ -1861,6 +2223,9 @@ function gnmInjected(makeEngine, tokenArg) {
   }
 
   try { watchFrames(); } catch (e) { LOG.add('patch', 'frame.error', { message: String(e) }); }
+
+  // Butun yamalar yerinde: sekil tek seferde veriliyor
+  try { polish(window); } catch (e) { LOG.add('patch', 'polish.error', { message: String(e) }); }
 
   // --- kendi basina calisan parcalar ---------------------------------------
   // Asagidaki fonksiyonlar worker'a METIN olarak gidiyor (gnmWorkerHead).
@@ -1997,6 +2362,7 @@ function gnmInjected(makeEngine, tokenArg) {
       return Reflect.construct(RD, args, new.target);
     };
     D.prototype = P;
+    try { Object.defineProperty(D, 'prototype', { writable: false }); } catch (e) { /* yoksay */ }
     put(D, 'now', RD.now);
     put(D, 'UTC', realUTC);
     put(D, 'parse', ({
@@ -2111,7 +2477,8 @@ function gnmInjected(makeEngine, tokenArg) {
   // yetecek kadari: Date, Intl, Temporal, dil, toString maskesi.
   function gnmWorkerPrelude(o) {
     'use strict';
-    var G = self;
+    // AudioWorklet kapsaminda `self` yok
+    var G = typeof self !== 'undefined' ? self : globalThis;
     var RD = Date, DP = Date.prototype, ODTF = Intl.DateTimeFormat;
     var faked = new WeakMap();
     var mark = function (fn, name) { if (typeof fn === 'function') faked.set(fn, name); return fn; };

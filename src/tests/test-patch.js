@@ -42,10 +42,37 @@ vm.runInContext(`
   };
   globalThis.__posted = [];
   globalThis.dispatchEvent = function (ev) {
-    if (ev.type === 'TESTCHp') __posted.push(JSON.parse(ev.detail));
-    else __pageSaw.push('dispatch:' + ev.type);
+    if (ev.type === 'TESTCHp') {
+      var m = JSON.parse(ev.detail);
+      __posted.push(m);
+      if (globalThis.__bridge) __bridge(m);
+    } else __pageSaw.push('dispatch:' + ev.type);
   };
   globalThis.location = { origin: 'https://test.example', href: 'https://test.example/sayfa' };
+
+  // Gercek tipler: okuyucular prototipte, yerlisi gibi
+  globalThis.GeolocationPosition = function GeolocationPosition() {};
+  ['coords', 'timestamp'].forEach(function (k) {
+    Object.defineProperty(GeolocationPosition.prototype, k, { configurable: true, get: function () { throw new TypeError('Illegal invocation'); } });
+  });
+  globalThis.GeolocationCoordinates = function GeolocationCoordinates() {};
+  ['latitude', 'longitude', 'altitude', 'accuracy', 'altitudeAccuracy', 'heading', 'speed'].forEach(function (k) {
+    Object.defineProperty(GeolocationCoordinates.prototype, k, { configurable: true, get: function () { throw new TypeError('Illegal invocation'); } });
+  });
+  globalThis.PermissionStatus = function PermissionStatus(name) { this.__n = name; };
+  Object.defineProperty(PermissionStatus.prototype, 'state', { configurable: true, get: function () { return 'prompt'; } });
+  // <geolocation> etiketi: tarayici gercek konumu buraya yaziyor
+  globalThis.__realPos = { coords: { latitude: 41.5, longitude: 29.5 } };
+  globalThis.HTMLGeolocationElement = function HTMLGeolocationElement() {};
+  Object.defineProperty(HTMLGeolocationElement.prototype, 'position', { configurable: true, get: function () { return __realPos; } });
+  globalThis.SharedWorker = function SharedWorker(url) {
+    if (!(this instanceof SharedWorker)) throw new TypeError('new gerekli');
+    this.url = String(url);
+  };
+  globalThis.Worklet = function Worklet() {};
+  Worklet.prototype.addModule = function (u) { (this.loaded = this.loaded || []).push(String(u)); return Promise.resolve(); };
+  globalThis.AudioWorklet = function AudioWorklet() {};
+  Object.setPrototypeOf(AudioWorklet.prototype, Worklet.prototype);
   // Eski acik yol: bu cagrildiysa sayfa her seyi duyabilirdi
   globalThis.postMessage = function () { __pageSaw.push('postMessage'); };
   globalThis.Response = function (body, init) {
@@ -55,7 +82,10 @@ vm.runInContext(`
     this.text = function () { return Promise.resolve(this.__body); };
     this.json = function () { return Promise.resolve(JSON.parse(this.__body)); };
   };
-  globalThis.fetch = function () { return Promise.resolve(new Response('GERCEK', {})); };
+  Response.prototype.clone = function () { return new Response(this.__body, { status: this.status }); };
+  globalThis.fetch = function (u) {
+    return Promise.resolve(new Response(/cdn-cgi/.test(String(u)) ? 'fl=1\\nip=203.0.113.9\\nloc=XX\\ntls=x\\n' : 'GERCEK', {}));
+  };
   // Gercek tarayicida bu metotlar ORNEKTE degil prototipte durur. Yama da
   // oraya yaziyor; sahte dunya da oyle kurulmali, yoksa yanlis yolu test ederiz.
   globalThis.Geolocation = function Geolocation() {};
@@ -64,8 +94,8 @@ vm.runInContext(`
   Geolocation.prototype.clearWatch = function () {};
 
   globalThis.Permissions = function Permissions() {};
-  Permissions.prototype.query = function () {
-    return Promise.resolve({ name: 'camera', state: 'prompt' });
+  Permissions.prototype.query = function (d) {
+    return Promise.resolve(new PermissionStatus(d && d.name));
   };
 
   globalThis.Navigator = function Navigator() {};
@@ -216,6 +246,12 @@ vm.runInContext(`
     get: function () { return __rawLastModified; }
   });
 
+  // XSLT: yalniz aldigi stil sayfasini hatirliyor
+  globalThis.XSLTProcessor = function XSLTProcessor() {};
+  XSLTProcessor.prototype.importStylesheet = function (n) { globalThis.__imported = n; };
+  globalThis.XMLSerializer = function XMLSerializer() {};
+  XMLSerializer.prototype.serializeToString = function (n) { return String(n); };
+
   globalThis.document = new Document();
   document.readyState = 'complete';
   document.addEventListener = function () {};
@@ -239,9 +275,26 @@ function logged() {
 }
 function loggedEvents() { return JSON.parse(logged()).map(e => e.e); }
 
+// Kopru yerine: acikken konum isteklerini ayni olay icinde cevapliyor (gercek
+// bridge.js test-bridge.js'te olculuyor), kapaliyken test elle cevapliyor.
+let full = null, on = false, nextProf = null;
+ctx.__bridge = m => {
+  if (m.__gnm === 3 && on && full) {
+    const e = require('../extension/core/engine.js');
+    answer(m.id, e.position(full, Date.now(), 'https://test.example'));
+  }
+  if (m.__gnm === 5 && nextProf) {
+    ctx.__reply = { __gnm: 6, prof: nextProf };
+    vm.runInContext('__handlers.forEach(function (f) { f({ detail: JSON.stringify(__reply) }); })', ctx);
+  }
+};
+
 function applyConfig(cfg, active) {
-  ctx.__cfg = cfg;
-  ctx.__active = active !== false;
+  full = cfg;
+  on = active !== false;
+  ctx.__cfg = Object.assign({ prof: { timeZone: cfg.timeZone, locale: cfg.locale } }, cfg);
+  delete ctx.__cfg.lat; delete ctx.__cfg.lon;
+  ctx.__active = on;
   vm.runInContext(
     '__handlers.forEach(function (f) { f({ detail: JSON.stringify(' +
     '{ __gnm: 1, cfg: __cfg, active: __active }) }); })',
@@ -487,7 +540,7 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms || 5));
     // Cloudflare trace duz metin
     const trace = await run(
       "fetch('https://www.cloudflare.com/cdn-cgi/trace').then(function (r) { return r.text(); })");
-    assert.ok(trace.indexOf('loc=TR') !== -1, 'trace ciktisi ulkeyi tasimali: ' + trace);
+    assert.strictEqual(trace, 'fl=1\nip=0.0.0.0\nloc=TR\ntls=x\n', 'gercek trace cevabinda yalniz ulke ve IP degismeli');
 
     // Alakasiz adres dokunulmadan gecmeli
     const passed = await run("fetch('https://ornek.com/veri.json').then(function (r) { return r.text(); })");
@@ -551,16 +604,15 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms || 5));
       'cocuk pencerenin konum fonksiyonu bizimkiyle ayni olmali');
     assert.strictEqual(run('__child.Intl.DateTimeFormat === Intl.DateTimeFormat'), true,
       'cocuk pencerenin Intl.DateTimeFormat yamasi tasinmali');
-    // Isaret artik Symbol: sayfa Object.keys ile goremiyor, biz adiyla okuyoruz
-    // Isaret ayri: 'gnm.patched' cercevenin KENDI yamasina ait, ust pencere
-    // 'gnm.hardened' koyuyor. Tek isaretken kendi yamasi olan cerceve atlaniyordu.
-    assert.strictEqual(run("__child[Symbol['for']('gnm.hardened')]"), 1,
-      'cocuk pencere isaretlenmeli');
+    // Ne ust pencerede ne cercevede sayfanin gorebilecegi bir isaret var
+    assert.strictEqual(run('Object.getOwnPropertySymbols(window).concat(Object.getOwnPropertySymbols(__child))' +
+      ".filter(function (s) { return /gnm/i.test(String(s)); }).length"), 0, 'isaret birakilmamali');
 
     // Kendi yamasi olan cerceve (Chrome match_origin_as_fallback): yamasi ayarini
     // koprusunden gec aliyor, o arada gercek dilimi veriyordu. Ust pencere saat
     // dilimi ve dili yine de ustune yazmali; konum ve worker'a dokunmamali.
-    run("globalThis.__own = __makeChild(); __own[Symbol['for']('gnm.patched')] = 1;" +
+    // Kendi yamasi, yerli olmayan Date'inden taniniyor
+    run('globalThis.__own = __makeChild(); __own.Date.prototype.getTimezoneOffset = function () { return 0; };' +
         'globalThis.__ownGeo = __own.Geolocation.prototype.getCurrentPosition;' +
         'globalThis.__child = __own; (function () { var f = new HTMLIFrameElement(); return f.contentWindow; })();');
     assert.strictEqual(run('__own.Intl.DateTimeFormat === Intl.DateTimeFormat'), true,
@@ -898,5 +950,120 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms || 5));
     assert.strictEqual(all, 3, 'ayar kapaliyken liste aynen donmeli');
   }
 
-  console.log('patch: 37 kontrol gecti');
+  // 38. Yamalar yerli gorunmeli: ad, uzunluk, prototype yok. XHR uzerinde iz yok.
+  {
+    assert.strictEqual(run("'prototype' in Date.prototype.getHours"), false);
+    assert.strictEqual(run("'prototype' in navigator.permissions.query"), false);
+    assert.strictEqual(run("Object.getOwnPropertyDescriptor(Navigator.prototype, 'language').get.toString()"),
+      'function get language() { [native code] }', 'getter kaynak kodunu gostermemeli');
+    run('globalThis.__x = new XMLHttpRequest(); __x.open("GET", "/a");');
+    assert.strictEqual(run('Object.keys(__x).filter(function (k) { return /gnm/i.test(k); }).length'), 0);
+    assert.strictEqual(run("(function () { try { new Intl.PluralRules.supportedLocalesOf(); return 'kuruldu'; } catch (e) { return 'atti'; } })()"), 'atti');
+  }
+
+  // 39. Konum ve izin sonuclari gercek tipte
+  {
+    applyConfig(CFG, true);
+    run('globalThis.__p = null; navigator.geolocation.getCurrentPosition(function (p) { __p = p; });');
+    await tick();
+    assert.strictEqual(run('__p instanceof GeolocationPosition && __p.coords instanceof GeolocationCoordinates'), true);
+    assert.strictEqual(run('Object.keys(__p).length'), 0);
+    assert.strictEqual(run('isFinite(__p.coords.latitude)'), true);
+    const st = await run("navigator.permissions.query({ name: 'geolocation' })");
+    assert.strictEqual(run('PermissionStatus.prototype') === Object.getPrototypeOf(st), true);
+    assert.strictEqual(st.state, 'granted');
+  }
+
+  // 40. <geolocation> etiketi gercek konumu vermemeli
+  {
+    applyConfig(CFG, true);
+    const lat = run('new HTMLGeolocationElement().position.coords.latitude');
+    assert.ok(Math.abs(lat - CFG.lat) < 0.1 && lat !== 41.5, 'etiket sahte konumu vermeli, gelen: ' + lat);
+    applyConfig(CFG, false);
+    assert.strictEqual(run('new HTMLGeolocationElement().position === __realPos'), true, 'kapaliyken gercegi');
+    applyConfig(Object.assign({}, CFG, { denyWhenOff: true }), false);
+    assert.strictEqual(run('new HTMLGeolocationElement().position'), null);
+    applyConfig(CFG, true);
+  }
+
+  // 41. SharedWorker: blob ve data yamali, http adresli oldugu gibi
+  {
+    applyConfig(CFG, true);
+    run("globalThis.__bu = URL.createObjectURL(new Blob(['self.s = 1;'])); globalThis.__s1 = new SharedWorker(__bu); globalThis.__s2 = new SharedWorker(__bu);");
+    assert.ok(run('__blobs[__s1.url]').includes('"tz":"Europe/Istanbul"'), 'blob SharedWorker yamali olmali');
+    assert.strictEqual(run('__s1.url === __s2.url'), true, 'ayni adres paylasilmaya devam etmeli');
+    run("globalThis.__s3 = new SharedWorker('/shared.js');");
+    assert.strictEqual(ctx.__s3.url, '/shared.js');
+    run("globalThis.__s4 = new SharedWorker('data:text/javascript,self.s=2');");
+    assert.ok(/^data:/.test(ctx.__s4.url) && ctx.__s4.url.length > 200, 'data SharedWorker yamali olmali');
+  }
+
+  // 42. AudioWorklet: sayfanin modulunden once yama modulu, worklet basina bir kez
+  {
+    applyConfig(CFG, true);
+    await run("globalThis.__aw = new AudioWorklet(); Promise.all([__aw.addModule('/a.js'), __aw.addModule('/b.js')])");
+    const loaded = JSON.parse(run('JSON.stringify(__aw.loaded)'));
+    assert.strictEqual(loaded.length, 3, loaded.join());
+    assert.ok(/^blob:/.test(loaded[0]) && loaded[1] === '/a.js' && loaded[2] === '/b.js', loaded.join());
+    const wl = vm.createContext({ console, WeakMap });
+    vm.runInContext(run('__blobs[' + JSON.stringify(loaded[0]) + ']'), wl);
+    assert.strictEqual(vm.runInContext('new Date(Date.UTC(2026, 0, 15)).getTimezoneOffset()', wl), -180, 'self olmayan kapsamda da calismali');
+  }
+
+  // 43. Zamanlama siniri: sayfa kopruye soruyor, cevap ayni okumada geciyor
+  {
+    applyConfig(Object.assign({}, CFG, { prof: { timeZone: 'Asia/Tokyo' }, until: 1 }), true);
+    nextProf = { timeZone: 'America/New_York' };
+    assert.strictEqual(run('new Intl.DateTimeFormat().resolvedOptions().timeZone'), 'America/New_York');
+    nextProf = null;
+    applyConfig(CFG, true);
+  }
+
+  // 44. Yerli erisimcinin metni korunuyor (Firefox "get " yazmiyor): sekil
+  // verilen yama, aslinin metnini dondurmeli
+  {
+    const ff = vm.createContext({ console, setTimeout, Reflect });
+    vm.runInContext(`
+      globalThis.window = globalThis;
+      globalThis.addEventListener = function () {};
+      globalThis.location = { origin: 'https://ilk.test', href: 'https://ilk.test/' };
+      globalThis.navigator = { geolocation: { getCurrentPosition() {}, watchPosition() { return 0; }, clearWatch() {} } };
+      globalThis.Navigator = function Navigator() {};
+      Object.defineProperty(Navigator.prototype, 'language', { configurable: true, get: (function () { return 'tr-TR'; }).bind(null) });
+      Object.setPrototypeOf(navigator, Navigator.prototype);
+      globalThis.__get = function () { return Object.getOwnPropertyDescriptor(Navigator.prototype, 'language').get; };
+      globalThis.__before = __get();
+      globalThis.__text = Function.prototype.toString.call(__before);
+    `, ff);
+    vm.runInContext(read('core/engine.js'), ff);
+    vm.runInContext(read('content/injected.js'), ff);
+    vm.runInContext('gnmInjected(gnmEngineFactory, "F")', ff);
+    assert.strictEqual(vm.runInContext('__get() !== __before', ff), true, 'getter yamalanmali');
+    assert.strictEqual(vm.runInContext('__get().toString()', ff), vm.runInContext('__text', ff), 'yerli metin korunmali');
+  }
+
+  // 45. XSLT: EXSLT date:date-time() cagrisi kopyada profil saatiyle degisiyor
+  {
+    applyConfig(Object.assign({}, CFG, { prof: { timeZone: 'Asia/Tokyo' } }), true);
+    run(`
+      globalThis.__mkSheet = function (select) {
+        var at = { value: select };
+        var el = { attributes: [at], lookupNamespaceURI: function (p) { return p === 'd' ? 'http://exslt.org/dates-and-times' : null; } };
+        var root = Object.assign({ getElementsByTagName: function () { return []; } }, el);
+        return { __at: at, documentElement: root,
+          toString: function () { return 'xmlns:d="http://exslt.org/dates-and-times" ' + at.value; },
+          cloneNode: function () { return __mkSheet(at.value); } };
+      };
+      globalThis.__sheet = __mkSheet('concat(d:date-time(), x:date-time())');
+      new XSLTProcessor().importStylesheet(__sheet);
+    `);
+    const got = run('__imported.__at.value');
+    assert.ok(/^concat\('\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+09:00', x:date-time\(\)\)$/.test(got), got);
+    assert.strictEqual(run('__sheet.__at.value'), 'concat(d:date-time(), x:date-time())', 'sayfanin belgesi degismemeli');
+    run("globalThis.__plain = { toString: function () { return '<a/>'; } }; new XSLTProcessor().importStylesheet(__plain);");
+    assert.strictEqual(run('__imported === __plain'), true, 'tarih eklentisi yoksa oldugu gibi');
+    applyConfig(CFG, true);
+  }
+
+  console.log('patch: 45 kontrol gecti');
 })().catch(e => { console.error(e.message); process.exit(1); });
