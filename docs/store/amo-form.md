@@ -89,7 +89,7 @@ sourceURL line, so page error stacks carry neither the add-on name nor its addre
 Both source files are also in the package. To reproduce the submitted zip from the attached source package:
 install Node.js 18 or newer, then from the package root run
   node src/tools/build.js firefox
-The output releases/extensions/geonomore-firefox-5.2.0.zip is byte identical to the
+The output releases/extensions/geonomore-firefox-5.2.1.zip is byte identical to the
 submitted file. Nothing is downloaded during the build. Full steps: docs/guides/BUILD.md.
 
 WHY THE PAGE PATCH RUNS IN THE PAGE
@@ -115,6 +115,13 @@ tiles from the selected tile server when the settings page shows the map, the ad
 search to OpenStreetMap Nominatim when the user presses Search, and the IP check
 (geojs.io, then ipwho.is or freeipapi.com) when the user presses Check. The IP address
 is not stored or logged. No server of ours, no account, no telemetry.
+
+WHAT CHANGED IN 5.2.1
+Privacy fixes. A Document Picture-in-Picture window is patched before the page gets it.
+When the chosen language differs from the browser's own, validationMessage returns
+English text instead of the browser's translation. Known limits: service workers, SVG
+systemLanguage and the width of some form buttons can still show the real language or
+time zone. No new permissions.
 
 WHAT CHANGED IN 5.2.0
 Privacy fixes. The page realm no longer receives coordinates, routes, saved places or

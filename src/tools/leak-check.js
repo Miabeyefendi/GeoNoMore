@@ -142,6 +142,20 @@ window.__r = (async () => {
     const g = Object.getOwnPropertyDescriptor(f.contentWindow.PerformanceResourceTiming.prototype, 'serverTiming').get;
     return g.call(performance.getEntriesByType('navigation')[0]).some(function (e) { return e.name === 'gnm'; });
   });
+  // Formun hata metni tarayicinin arayuz diliyle geliyor
+  await step('validation', () => { const i = document.createElement('input'); i.required = true; return i.validationMessage; });
+  // Bilinen sinirlar: olculuyor, sayilmiyor
+  await step('serviceWorker', async () => {
+    const reg = await navigator.serviceWorker.register('/svc.js'); await navigator.serviceWorker.ready;
+    return new Promise(res => { const c = new MessageChannel(); c.port1.onmessage = e => res(e.data); reg.active.postMessage(0, [c.port2]); setTimeout(() => res('TIMEOUT'), 4000); });
+  });
+  await step('svgSwitch', () => {
+    const d = document.createElement('div');
+    d.innerHTML = '<svg width="200" height="40"><switch><text y="20" systemLanguage="ja">ja</text><text y="20">other</text></switch></svg>';
+    document.body.appendChild(d);
+    const r = [...d.querySelectorAll('text')].filter(t => t.getBoundingClientRect().width > 0).map(t => t.textContent).join();
+    d.remove(); return r;
+  });
   // Gec olcum: ilk anki sizinti zamanlama mi, yoksa yama hic tutmuyor mu?
   await step('mainLate', () => { ${WORKER} return out; });
   await step('workerLate', () => viaWorker(() => new Worker(URL.createObjectURL(new Blob([wsrc], { type: 'text/javascript' })))));
@@ -161,6 +175,16 @@ window.__r = (async () => {
 })();
 </script>`;
 
+// Document Picture-in-Picture kullanici hareketi istiyor, ayri kosuluyor
+const PIP = `
+  if (!window.documentPictureInPicture) return 'none';
+  const w = await documentPictureInPicture.requestWindow();
+  const r = { tz: w.Intl.DateTimeFormat().resolvedOptions().timeZone, lang: w.navigator.language, offset: new w.Date(2026, 0, 15).getTimezoneOffset(),
+    same: documentPictureInPicture.window === w };
+  w.close(); return r;`;
+// Siki CSP'li sayfa: uzanti, uzantisiz sayfada olmayan bir ihlal uretiyor mu
+const CSP_PAGE = `<!doctype html><meta charset="utf-8"><title>csp</title><script nonce="abc">window.__v = []; addEventListener('securitypolicyviolation', e => __v.push(e.violatedDirective + ' ' + e.blockedURI), true);</script>`;
+
 function server() {
   return http.createServer((req, res) => {
     if (req.url === '/echo') {
@@ -168,6 +192,12 @@ function server() {
       return res.end(JSON.stringify({ acceptLanguage: req.headers['accept-language'] || null, gpc: req.headers['sec-gpc'] || null }));
     }
     if (req.url === '/w.js') { res.setHeader('content-type', 'text/javascript'); return res.end(WORKER + ' postMessage(out);'); }
+    if (req.url === '/svc.js') { res.setHeader('content-type', 'text/javascript'); return res.end('onmessage = e => e.ports[0].postMessage(Intl.DateTimeFormat().resolvedOptions().timeZone)'); }
+    if (req.url === '/csp') {
+      res.setHeader('content-type', 'text/html; charset=utf-8');
+      res.setHeader('content-security-policy', "default-src 'self'; script-src 'self' 'nonce-abc'");
+      return res.end(CSP_PAGE);
+    }
     if (req.url === '/sw.js') { res.setHeader('content-type', 'text/javascript'); return res.end(WORKER + ' onconnect = e => e.ports[0].postMessage(out);'); }
     res.setHeader('content-type', 'text/html; charset=utf-8');
     res.end(PAGE);
@@ -212,6 +242,16 @@ function judge(R) {
   add('audioWorklet', R.audioWorklet === -540, R.audioWorklet);
   add('extFile', R.extFile === 'blocked', R.extFile);
   add('intlNumber', String(R.intlNumber).startsWith(WANT.lang), R.intlNumber);
+  // Beklenen: Ingilizce (ya da tarayici zaten sahte dilde)
+  add('validation', /^Please /.test(R.validation), R.validation);
+  if (R.pip !== 'none') {
+    ctx('pip', R.pip);
+    add('pip.window', !!(R.pip && R.pip.same), R.pip && R.pip.same);
+  }
+  const known = (name, ok, got) => rows.push((ok ? 'OK    ' : 'KNOWN ') + name.padEnd(16) + JSON.stringify(got));
+  known('serviceWorker', R.serviceWorker === WANT.tz, R.serviceWorker);
+  known('svgSwitch', R.svgSwitch === 'ja', R.svgSwitch);
+  known('cspViolation', Array.isArray(R.csp) && !R.csp.length, R.csp);
   return rows;
 }
 
@@ -221,7 +261,7 @@ function judge(R) {
   const web = server();
   const proc = spawn(browserPath(), ['--headless=new', '--disable-gpu', '--remote-debugging-port=' + PORT,
     '--user-data-dir=' + prof, '--no-first-run', '--load-extension=' + EXT, '--disable-extensions-except=' + EXT,
-    'about:blank'], { stdio: 'ignore' });
+    'about:blank'], { stdio: 'ignore', windowsHide: true });
   try {
     await json(`http://127.0.0.1:${PORT}/json/version`);
     let id = null;
@@ -258,6 +298,12 @@ function judge(R) {
     if (process.env.GNM_DEBUG) console.log('debug: ' + JSON.stringify(await evalIn(p, process.env.GNM_DEBUG)));
     // Sayfa, uzantinin dosyasini sabit adresinden okuyabiliyor mu
     R.extFile = await evalIn(p, `try { return 'READABLE ' + (await fetch('chrome-extension://${id}/content/fallback.js')).status; } catch (e) { return 'blocked'; }`);
+    const pip = await p.send('Runtime.evaluate', { expression: `(async () => {${PIP}
+})()`, awaitPromise: true, returnByValue: true, userGesture: true });
+    R.pip = pip.exceptionDetails ? 'ERR ' + JSON.stringify(pip.exceptionDetails).slice(0, 200) : pip.result.value;
+    const s = await open(`http://127.0.0.1:${WEB}/csp`);
+    R.csp = await evalIn(s, 'await new Promise(r => setTimeout(r, 1500)); return window.__v;');
+    s.close();
     p.close();
     fs.writeFileSync(path.join(os.tmpdir(), 'gnm-leak-result.json'), JSON.stringify(R, null, 1));
     const rows = judge(R);

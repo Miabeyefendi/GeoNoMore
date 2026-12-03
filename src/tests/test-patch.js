@@ -69,6 +69,23 @@ vm.runInContext(`
     if (!(this instanceof SharedWorker)) throw new TypeError('new gerekli');
     this.url = String(url);
   };
+  globalThis.ValidityState = function ValidityState(o) { this.__o = o; };
+  ['customError', 'valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort',
+    'rangeUnderflow', 'rangeOverflow', 'badInput'].forEach(function (k) {
+    Object.defineProperty(ValidityState.prototype, k, { configurable: true, get: function () { return !!this.__o[k]; } });
+  });
+  globalThis.HTMLInputElement = function HTMLInputElement() {};
+  Object.defineProperty(HTMLInputElement.prototype, 'validationMessage', { configurable: true, get: function () { return this.__m; } });
+  Object.defineProperty(HTMLInputElement.prototype, 'validity', { configurable: true, get: function () { return new ValidityState(this.__v); } });
+  // Sertlestirme pencereye dokunur dokunmaz navigator okuyor: iz birakiyor
+  globalThis.__pipWin = function () {
+    var w = { document: {}, Function: function () {} };
+    Object.defineProperty(w, 'navigator', { get: function () { w.__seen = true; return {}; } });
+    return w;
+  };
+  globalThis.DocumentPictureInPicture = function DocumentPictureInPicture() {};
+  DocumentPictureInPicture.prototype.requestWindow = function requestWindow() { return Promise.resolve(__pipWin()); };
+  Object.defineProperty(DocumentPictureInPicture.prototype, 'window', { configurable: true, get: function () { return __pipWin(); } });
   globalThis.Worklet = function Worklet() {};
   Worklet.prototype.addModule = function (u) { (this.loaded = this.loaded || []).push(String(u)); return Promise.resolve(); };
   globalThis.AudioWorklet = function AudioWorklet() {};
@@ -1065,5 +1082,28 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms || 5));
     applyConfig(CFG, true);
   }
 
-  console.log('patch: 45 kontrol gecti');
+  // 46. validationMessage: sahte dil arayuz dilinden farkliysa Ingilizce,
+  // sayfanin kendi metni aynen, sahte bayrak yerli metni geri getirmiyor
+  {
+    applyConfig(Object.assign({}, CFG, { prof: { locale: 'xx-XX' } }), true);
+    run("globalThis.__in = new HTMLInputElement(); __in.__v = { valueMissing: true }; __in.__m = 'yerli'; __in.type = 'text';");
+    assert.strictEqual(run('__in.validationMessage'), 'Please fill out this field.');
+    run("__in.__v = { customError: true }; __in.__m = 'sayfanin metni';");
+    assert.strictEqual(run('__in.validationMessage'), 'sayfanin metni');
+    run("__in.__v = { valueMissing: true }; __in.__m = 'yerli'; Object.defineProperty(ValidityState.prototype, 'customError', { configurable: true, get: function () { return true; } });");
+    assert.strictEqual(run('__in.validationMessage'), 'Please fill out this field.');
+    run("__in.__m = '';");
+    assert.strictEqual(run('__in.validationMessage'), '', 'gecerli alanda bos');
+    applyConfig(CFG, false);
+  }
+
+  // 47. Picture-in-Picture penceresi sayfaya verilmeden once sertlestiriliyor
+  {
+    applyConfig(CFG, true);
+    const w = await run('new DocumentPictureInPicture().requestWindow()');
+    assert.strictEqual(w.__seen, true, 'pencereye dokunulmali');
+    assert.strictEqual(run('new DocumentPictureInPicture().window.__seen'), true);
+  }
+
+  console.log('patch: 47 kontrol gecti');
 })().catch(e => { console.error(e.message); process.exit(1); });

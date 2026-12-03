@@ -33,6 +33,21 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 ---
 
+## [5.2.1] - 2026-12-03
+
+### Changed
+
+- When your chosen language differs from the browser's own, form validation messages that a page reads are in English. Messages a site writes itself are unchanged.
+
+### Security
+
+- A page could read your real time zone and language from a Picture-in-Picture window in the first moment after opening it.
+- A page could read your browser's real language from form validation messages.
+- Still open: service workers a site installs see your real time zone and language.
+- Still open: SVG text that switches on the system language, and the width of some form buttons, still follow your real language.
+
+---
+
 ## [5.2.0] - 2026-12-03
 
 ### Changed
@@ -123,7 +138,8 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 <!-- Keep this link block at the bottom and add one line per release. -->
 
-[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.2.0...HEAD
+[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.2.1...HEAD
+[5.2.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.1
 [5.2.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.0
 [5.1.3]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.3
 [5.1.2]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.2

@@ -186,7 +186,12 @@ function gnmInjected(makeEngine, tokenArg) {
     ['PerformanceResourceTiming.prototype', ['serverTiming', 'toJSON']],
     ['PerformanceNavigationTiming.prototype', ['toJSON']],
     ['Worklet.prototype', ['addModule']],
-    ['XSLTProcessor.prototype', ['importStylesheet']]
+    ['XSLTProcessor.prototype', ['importStylesheet']],
+    ['HTMLInputElement.prototype', ['validationMessage']],
+    ['HTMLTextAreaElement.prototype', ['validationMessage']],
+    ['HTMLSelectElement.prototype', ['validationMessage']],
+    ['DocumentPictureInPicture.prototype', ['requestWindow', 'window']],
+    ['DocumentPictureInPictureEvent.prototype', ['window']]
   ];
 
   function holder(win, path) {
@@ -280,6 +285,11 @@ function gnmInjected(makeEngine, tokenArg) {
   var OrigDTF = Intl.DateTimeFormat;
   var origLanguage = navigator.language;
   var origLanguages = navigator.languages;
+  // Sayfa sonradan bunlari degistirirse yamalar atlatilmasin
+  var sSplit = String.prototype.split;
+  var pThen = typeof Promise === 'function' ? Promise.prototype.then : null;
+  // Tarayicinin arayuz dili: Intl'in yerli varsayilani, sayfa calismadan once
+  var uiLang = sSplit.call(String(OrigDTF().resolvedOptions().locale), '-')[0];
 
   // --- acilis degeri (Server-Timing) ---------------------------------------
   // Ayar kopruden ZAMAN UYUMSUZ geliyor (chrome.storage). O arada sayfanin ilk
@@ -1362,6 +1372,62 @@ function gnmInjected(makeEngine, tokenArg) {
   }
   patchVoices(window);
   pretendNative(patchedGetVoices, 'getVoices');
+
+  // --- form dogrulama mesaji -------------------------------------------------
+  // input.validationMessage tarayicinin ARAYUZ diliyle geliyor: sahte dil
+  // Japonca olsa da bos zorunlu alan gercek dili soyluyordu. Tarayicinin
+  // cevirilerine sayfadan ulasilamadigi icin sahte dil gercek arayuz dilinden
+  // farkliysa Ingilizce metin donuyor. Sayfanin setCustomValidity metni aynen.
+  function englishInvalid(el, flag) {
+    var type = el.type;
+    if (flag.valueMissing) {
+      if (type === 'checkbox') return 'Please check this box if you want to proceed.';
+      if (type === 'radio') return 'Please select one of these options.';
+      if (type === 'file') return 'Please select a file.';
+      if (/^select-/.test(type)) return 'Please select an item in the list.';
+      return 'Please fill out this field.';
+    }
+    if (flag.typeMismatch) return type === 'url' ? 'Please enter a URL.' : 'Please enter an email address.';
+    if (flag.patternMismatch) return 'Please match the requested format.';
+    if (flag.tooLong) return 'Please shorten this text to ' + el.maxLength + ' characters or less (you are currently using ' + el.value.length + ' characters).';
+    if (flag.tooShort) return 'Please lengthen this text to ' + el.minLength + ' characters or more (you are currently using ' + el.value.length + ' characters).';
+    if (flag.rangeUnderflow) return 'Value must be greater than or equal to ' + el.min + '.';
+    if (flag.rangeOverflow) return 'Value must be less than or equal to ' + el.max + '.';
+    if (flag.badInput) return 'Please enter a number.';
+    return 'Please enter a valid value.';
+  }
+
+  var FLAGS = ['customError', 'valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong',
+    'tooShort', 'rangeUnderflow', 'rangeOverflow', 'badInput'];
+
+  function patchValidity(win) {
+    var V = win.ValidityState && win.ValidityState.prototype;
+    if (!V) return;
+    // Asil okuyucular: sayfa elemanda ya da prototipte sahte bayrak gosterip
+    // yerli metni geri alamasin
+    var read = {};
+    FLAGS.forEach(function (k) { read[k] = Object.getOwnPropertyDescriptor(V, k); });
+    ['HTMLInputElement', 'HTMLTextAreaElement', 'HTMLSelectElement'].forEach(function (name) {
+      var P = win[name] && win[name].prototype;
+      var msg = P && Object.getOwnPropertyDescriptor(P, 'validationMessage');
+      var val = P && Object.getOwnPropertyDescriptor(P, 'validity');
+      if (!msg || !msg.get || !val || !val.get) return;
+      Object.defineProperty(P, 'validationMessage', {
+        configurable: true,
+        enumerable: msg.enumerable,
+        get: function () {
+          var raw = rApply(msg.get, this, []);
+          var l = raw && activeLocale();
+          if (!l || !rApply || rApply(sSplit, l, ['-'])[0] === uiLang) return raw;
+          var state = rApply(val.get, this, []), flag = {};
+          FLAGS.forEach(function (k) { flag[k] = !!(read[k] && rApply(read[k].get, state, [])); });
+          return flag.customError ? raw : englishInvalid(this, flag);
+        }
+      });
+      pretendNative(Object.getOwnPropertyDescriptor(P, 'validationMessage').get, 'validationMessage');
+    });
+  }
+  patchValidity(window);
   pretendNative(voiceDefaultGet, 'get default');
 
   // --- worker ---------------------------------------------------------------
@@ -2123,6 +2189,7 @@ function gnmInjected(makeEngine, tokenArg) {
       patchPositionTypes(win);
       patchGeoElement(win);
       patchVoices(win);
+      patchValidity(win);
       patchGpc(win);
       patchDevice(win);
       hideBoot(win);
@@ -2178,6 +2245,36 @@ function gnmInjected(makeEngine, tokenArg) {
       };
       pretendNative(window.open, 'open');
     }
+
+    // Document Picture-in-Picture yeni bir pencere: icerik betigi gec geliyor ve
+    // sayfa ilk anda gercek dilimi okuyordu. Pencere sayfaya uc yoldan ulasiyor:
+    // sozun sonucu, `enter` olayi ve `window` erisimcisi.
+    var Pip = window.DocumentPictureInPicture && window.DocumentPictureInPicture.prototype;
+    if (Pip && rApply && pThen && typeof Pip.requestWindow === 'function') {
+      var origPip = Pip.requestWindow;
+      Pip.requestWindow = function requestWindow() {
+        return rApply(pThen, rApply(origPip, this, arguments), [function (w) {
+          hardenFrame(w);
+          return w;
+        }]);
+      };
+      pretendNative(Pip.requestWindow, 'requestWindow');
+    }
+    [Pip, window.DocumentPictureInPictureEvent && window.DocumentPictureInPictureEvent.prototype]
+      .forEach(function (P) {
+        var d = P && Object.getOwnPropertyDescriptor(P, 'window');
+        if (!d || !d.get) return;
+        Object.defineProperty(P, 'window', {
+          configurable: true,
+          enumerable: d.enumerable,
+          get: function () {
+            var w = d.get.call(this);
+            hardenFrame(w);
+            return w;
+          }
+        });
+        pretendNative(Object.getOwnPropertyDescriptor(P, 'window').get, 'window');
+      });
 
     var seed = function () {
       var list = document.querySelectorAll('iframe, frame');
