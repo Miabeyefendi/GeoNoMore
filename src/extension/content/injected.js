@@ -848,7 +848,7 @@ function gnmInjected(makeEngine, tokenArg) {
   function ipGeoBody(kind) {
     var p = E.position(cfg, RealDate.now(), ORIGIN);
     var prf = prof();
-    var cc = (prf.locale || 'en-US').split('-')[1] || 'US';
+    var cc = cfg.cc || (prf.locale || 'en-US').split('-')[1] || 'US';
     var lang = (prf.locale || 'en-US').split('-')[0];
 
     var NL = String.fromCharCode(10);

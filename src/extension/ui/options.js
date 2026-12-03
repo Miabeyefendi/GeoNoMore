@@ -64,7 +64,7 @@
 
   // Tek tek yazilan her onay kutusu. Kaydetme ve okuma ayni listeden gidiyor,
   // yeni bir kutu eklerken tek yer degisiyor.
-  var CHECKS = ['localeSpoof', 'localeIntl', 'acceptLanguage', 'tzDeep', 'ipGeo',
+  var CHECKS = ['localeSpoof', 'localeIntl', 'acceptLanguage', 'tzDeep', 'ipGeo', 'challengeReal',
     'webrtc', 'webrtcRelay', 'webrtcBlock', 'windowName',
     'harden', 'maskNative', 'denyWhenOff', 'workerPatch',
     'noPrediction', 'noPing', 'gpc', 'stripParams', 'noSandbox', 'etpAlways',
@@ -193,7 +193,7 @@
     $('idLon').textContent = (live ? live.lon : cfg.lon).toFixed(4);
     $('idTz').textContent = cfg.timeZone;
     $('idTz').title = cfg.timeZone;
-    $('idLocale').textContent = cfg.locale;
+    $('idLocale').textContent = gnmShownLocale(cfg);
     $('idProt').textContent = T('protOn').replace('%s', gnmProtCount(cfg));
     $('idStrip').classList.toggle('off', !cfg.enabled);
     renderIp();
@@ -276,6 +276,17 @@
       gnmTzOffsetHours(ipInfo.tz) !== gnmTzOffsetHours(cfg.timeZone));
   }
 
+  // Ingilizce disindaki sahte dilin ulkesi IP ulkesi degilse bot kontrolleri
+  // takilabiliyor. Takilmadiysa null.
+  function ipLangClash() {
+    var mode = cfg.localeMode || gnmLegacyLocaleMode(cfg);
+    if (!cfg.enabled || (mode !== 'place' && mode !== 'custom')) return null;
+    var parts = String(cfg.locale || '').split('-');
+    var region = parts[parts.length - 1].toUpperCase();
+    if (parts[0] === 'en' || parts.length < 2) return null;
+    return region === ipInfo.country ? null : cfg.locale;
+  }
+
   function countryName(code) {
     return DATA && DATA.countries[code] ? DATA.countries[code].name : code;
   }
@@ -294,14 +305,15 @@
       return;
     }
     var bad = ipMismatch();
+    var clash = ipLangClash();
     btn.textContent = ipInfo.country + (ipInfo.city ? ' · ' + ipInfo.city : '');
-    btn.classList.add(bad ? 'ipbad' : 'ipok');
+    btn.classList.add(bad || clash ? 'ipbad' : 'ipok');
     // Yer tutucular metinde birden çok kez geçebiliyor; replace yalnız ilkini alırdı
     var fill = { '%1': countryName(ipInfo.country), '%2': ipInfo.tz || '?',
       '%3': countryName(cfg.country), '%4': cfg.timeZone || '?' };
     btn.title = (bad ? T('ipMismatchTip') : T('ipMatchTip')).replace(/%[1-4]/g, function (k) {
       return fill[k];
-    }) + '\n\n' + T('ipHint');
+    }) + (clash ? '\n\n' + T('ipLangTip').replace('%1', clash) : '') + '\n\n' + T('ipHint');
     match.hidden = !bad || !DATA.countries[ipInfo.country];
   }
 
@@ -392,6 +404,8 @@
         Object.keys(GNM_DEFAULTS).forEach(function (k) {
           if (incoming[k] !== undefined) clean[k] = incoming[k];
         });
+        // Dil kipi olmayan eski dosya: eldeki kip dosyadaki dili yok saymasin
+        if (!clean.localeMode && clean.localeAuto !== undefined) clean.localeMode = gnmLegacyLocaleMode(clean);
         $('dataMsg').textContent = T('importOk');
         save(clean, true);
       });
@@ -662,9 +676,14 @@
     $('tz').value = cfg.timeZone;
     $('tz').disabled = !!cfg.tzAuto;
 
-    $('localeAuto').checked = !!cfg.localeAuto;
-    $('locale').value = cfg.locale;
-    $('locale').disabled = !!cfg.localeAuto;
+    var lm = cfg.localeMode || gnmLegacyLocaleMode(cfg);
+    $('localeMode').value = lm;
+    $('locale').value = gnmShownLocale(cfg);
+    $('locale').disabled = lm !== 'custom';
+    $('localeWarn').hidden = lm !== 'place' && lm !== 'custom';
+    // Gercek dil kipinde dil kutulari bir sey yapmiyor, oyle de gorunsun
+    ['localeSpoof', 'localeIntl', 'acceptLanguage'].forEach(function (id) { $(id).disabled = lm === 'real'; });
+    $('challengeReal').checked = cfg.challengeReal !== false;
 
     $('harden').checked = cfg.harden !== false;
     $('maskNative').checked = cfg.maskNative !== false;
@@ -724,10 +743,13 @@
       save({ timeZone: v }, true);
     });
 
-    $('localeAuto').addEventListener('change', function () {
-      var patch = { localeAuto: this.checked };
-      var auto = autoLocale();
-      if (this.checked && auto) patch.locale = auto;
+    // real ve place'te kayitli dil yeri izliyor (gercek dil kipinde yalniz
+    // IP-geo cevabinin tutarliligi icin); en ve custom'da izlemiyor
+    $('localeMode').addEventListener('change', function () {
+      var v = this.value;
+      var patch = { localeMode: v, localeAuto: v === 'real' || v === 'place' };
+      if (patch.localeAuto && autoLocale()) patch.locale = autoLocale();
+      if (v === 'en') patch.locale = 'en-US';
       save(patch, true);
     });
 
@@ -845,6 +867,7 @@
       r.checked = r.value === (cfg.siteMode || 'all');
     });
     $('siteList').value = (cfg.siteList || []).join('\n');
+    $('pausedSites').value = (cfg.pausedSites || []).join('\n');
     renderGroups();
     syncSiteInputs(cfg.siteMode || 'all');
   }
@@ -862,6 +885,12 @@
         syncSiteInputs(this.value);
         save({ siteMode: this.value });
       });
+    });
+
+    $('pausedSites').addEventListener('change', function () {
+      save({ pausedSites: this.value.split('\n')
+        .map(function (s) { return s.trim().toLowerCase(); })
+        .filter(Boolean) });
     });
 
     $('siteList').addEventListener('change', function () {
@@ -1766,7 +1795,7 @@
         ' exact=' + cfg.exact +
         ' zone=' + JSON.stringify(cfg.zone),
       'tz=' + cfg.timeZone + ' (auto=' + cfg.tzAuto + ')' +
-        ' locale=' + cfg.locale + ' (auto=' + cfg.localeAuto + ')',
+        ' locale=' + cfg.locale + ' (mode=' + cfg.localeMode + ')',
       'localeSpoof=' + cfg.localeSpoof +
         ' acceptLanguage=' + cfg.acceptLanguage +
         ' webrtc=' + cfg.webrtc,

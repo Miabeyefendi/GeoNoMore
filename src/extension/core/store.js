@@ -29,6 +29,10 @@ var GNM_DEFAULTS = {
   tzAuto: true,
   locale: 'tr-TR',
   localeAuto: true,
+  // Dil: real (kendi dilin) | en | place (secilen yerin dili) | custom (elle).
+  // Varsayilan real: IP ulkesiyle uyusmayan yabanci dil bot kontrollerine
+  // takiliyor. Bu anahtari olmayan eski kayitlar place/custom sayiliyor.
+  localeMode: 'real',
   localeSpoof: true,      // navigator.language
   acceptLanguage: true,   // Accept-Language başlığı
   webrtc: true,           // WebRTC yerel IP sızıntısı koruması
@@ -41,6 +45,8 @@ var GNM_DEFAULTS = {
   // siteler
   siteMode: 'all',        // all | only | except
   siteList: [],           // siteMode için desenler
+  pausedSites: [],        // popup'tan "bu sitede durdur"; kip ne olursa olsun
+  challengeReal: true,    // Cloudflare kontrol kutusu gercek degerleri gorsun
   siteProfiles: [],       // [{ pattern, lat, lon, privacy, exact, timeZone, locale }]
 
   // Hazır gruplara kullanıcının elle eklediği adresler: { 'Shopping': ['x.com'] }.
@@ -235,9 +241,22 @@ var GNM_BUILTIN_PRESETS = {
   'Precise Location': { exact: true }
 };
 
+function gnmLegacyLocaleMode(cfg) {
+  return cfg.localeAuto === false ? 'custom' : 'place';
+}
+
+// Sitelerin gordugu dil, arayuzde gostermek icin. Uzanti sayfasinda
+// navigator.language gercek dil.
+function gnmShownLocale(cfg) {
+  if (cfg.localeMode === 'real') return navigator.language;
+  return cfg.localeMode === 'en' ? 'en-US' : cfg.locale;
+}
+
 function gnmGet(cb) {
   chrome.storage.local.get('config', function (r) {
     var cfg = Object.assign({}, GNM_DEFAULTS, r && r.config);
+    // 5.1.3'ten once dil kipi yoktu: eski kayit davranisini korur
+    if (r && r.config && !r.config.localeMode) cfg.localeMode = gnmLegacyLocaleMode(cfg);
     // v5.1'e kadar tema yalnız 'dark' ya da 'light' idi. Adlandırılmış temalara
     // geçildi; eski kayıt aynı görünümün karşılığına taşınıyor. Tek okuma yolu
     // burası olduğu için göç de burada, ayrı bir sürüm alanı tutmuyoruz.

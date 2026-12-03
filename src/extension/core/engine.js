@@ -57,6 +57,12 @@ function gnmEngineFactory() {
     return target;
   }
 
+  // Bot kontrolu kutulari. Cloudflare Turnstile kendi cercevesinde IP ulkesiyle
+  // uyusmayan bir dil gorunce takiliyor (keepa.com'da olculdu); ayar acikken o
+  // cerceve gercek degerleri goruyor, sitenin kendisi sahtelerini. Olculmeden
+  // listeye yeni adres eklenmez.
+  var CHALLENGE_HOSTS = ['challenges.cloudflare.com'];
+
   // Hangi profil geçerli: taban ayar, üstüne site kuralı, en üste geçici geçersiz kılma.
   function resolve(cfg, now, origin) {
     var host = hostOf(origin);
@@ -76,6 +82,10 @@ function gnmEngineFactory() {
       out.speed = moved.speed;
       out.heading = moved.heading;
     }
+
+    // Ingilizce kipi taban ve zamanlama dilinin yerine gecer; site kurali ve
+    // gecici kilma yine ustte
+    if (cfg.localeMode === 'en') out.locale = 'en-US';
 
     // En uzun desen kazanır: "mail.google.com" kuralı "google.com" kuralını yener.
     var rules = cfg.siteProfiles || [];
@@ -239,6 +249,8 @@ function gnmEngineFactory() {
   function activeFor(cfg, origin) {
     if (!cfg || !cfg.enabled) return false;
     var host = hostOf(origin);
+    if (cfg.challengeReal !== false && CHALLENGE_HOSTS.indexOf(host) >= 0) return false;
+    if ((cfg.pausedSites || []).some(function (p) { return matches(host, p); })) return false;
     var listed = (cfg.siteList || []).some(function (p) { return matches(host, p); });
     var mode = cfg.siteMode || 'all';
     if (mode === 'only') return listed;

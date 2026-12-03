@@ -1642,6 +1642,8 @@ button.danger:hover { background: var(--red); color: var(--panel); }
    ikincisi 16 px asagi kayiyordu: Fine tuning'de Map tiles ile Log records ayni
    satirda durmuyordu. */
 .field + .field { margin-top: var(--sp-4); }
+#localeMode + #locale { margin-top: var(--sp-2); }
+#siteList + .field { margin-top: var(--sp-4); }
 .grid2 > .field + .field,
 .grid4 > .field + .field,
 .motionrow > .field + .field,

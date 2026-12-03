@@ -7,7 +7,7 @@
 
 # GeoNoMore
 
-**Подменяйте GPS-местоположение в Chrome и Firefox, а часовой пояс и язык подстроятся под него, чтобы ничто вас не выдало.**
+**Подменяйте GPS-местоположение в Chrome и Firefox, часовой пояс подстроится под него, а язык выбираете вы.**
 
 [![Лицензия: исходники открыты](https://img.shields.io/badge/License-Source_available-A78BFA?style=for-the-badge&logoColor=white)](../../LICENSE)
 [![Version](https://img.shields.io/github/v/release/Miabeyefendi/GeoNoMore?style=for-the-badge&color=F59E0B&label=версия)](https://github.com/Miabeyefendi/GeoNoMore/releases/latest)
@@ -32,7 +32,7 @@
 ## ✨ Главное
 
 - **Поддельное GPS-местоположение** - каждый сайт, который спрашивает, где вы, получает выбранное место, включая слежение watchPosition
-- **Часовой пояс и язык в согласии** - Intl, Date, Temporal, navigator.language и Accept-Language совпадают с поддельным местом
+- **Часовой пояс в согласии, язык на выбор** - Intl, Date и Temporal совпадают с поддельным местом; сайты получают ваш настоящий язык, английский или язык этого места
 - **Три режима** - фиксированная точка, случайная точка в зоне приватности или маршрут, который сам идёт, едет на велосипеде или на машине
 - **Правила для сайтов** - везде, только по списку или везде кроме списка, и у одного сайта может быть своё местоположение
 - **Защита от утечек** - локальный IP через WebRTC, web workers, фреймы, которые создаёт страница, и IP-запросы самой страницы
@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Файлы, прикреплённые к каждому релизу, собраны из этого репозитория командой `node src/tools/build.js`, обычный JavaScript без минификации:
 
-| Файл | Что это | SHA-256 (5.1.2) |
+| Файл | Что это | SHA-256 (5.1.3) |
 |---|---|---|
-| `geonomore-chromium-5.1.2.zip` | Пакет для Chrome, Edge, Brave и Opera | `292e0b970c0340010dd059df28d6ff1398645b7d003ef4fd519cabcaca60979d` |
-| `geonomore-firefox-5.1.2.zip` | Пакет для Firefox и Firefox для Android | `e4c7ea38c872a51fa9d9671aa6aa6dcc3992a56cc57f4670b0584d607b21f9ec` |
-| `geonomore-5.1.2-source.zip` | Пакет исходников для проверки в магазине, см. [BUILD.md](../../docs/guides/BUILD.md) | `d843b96a0a5b130768cb1365c4409b24fe23f240552b389e9369addcc6409da7` |
+| `geonomore-chromium-5.1.3.zip` | Пакет для Chrome, Edge, Brave и Opera | `720e8eedb979955352045eb3e9156a9dc9d26b4fad1fe1e953fb4d5d06330f3a` |
+| `geonomore-firefox-5.1.3.zip` | Пакет для Firefox и Firefox для Android | `5b2f2ebdac8b6bd25948f69997389f3c5471295416f265f257725ce084316b70` |
+| `geonomore-5.1.3-source.zip` | Пакет исходников для проверки в магазине, см. [BUILD.md](../../docs/guides/BUILD.md) | `d7b28112cff40bb54a1ceb347a621ee32a7154cacb84af7a6e9086110557a9c0` |
 
 </details>
 
@@ -112,8 +112,8 @@ node src/tools/build.js
 <table>
 <tr>
   <td align="center" width="50%">
-    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Все улики говорят одно и то же: часовой пояс, язык и IP-запросы следуют за выбранным местом"/><br/>
-    <sub><b>Все улики говорят одно и то же</b> · часовой пояс, язык и IP-запросы следуют за выбранным местом</sub>
+    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Все улики говорят одно и то же: часовой пояс и IP-запросы следуют за выбранным местом, а язык по желанию"/><br/>
+    <sub><b>Все улики говорят одно и то же</b> · часовой пояс и IP-запросы следуют за выбранным местом, а язык по желанию</sub>
   </td>
   <td align="center" width="50%">
     <img src="../../design/marketing/chrome-store-v2/4-moving.png" width="100%" alt="Стоять или двигаться: маршрут на карте, который идёт сам"/><br/>

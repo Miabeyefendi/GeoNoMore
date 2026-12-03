@@ -3,8 +3,8 @@
 Copy and paste sheet for the submission form. Fill it top to bottom, the order matches the form.
 
 - Store: https://addons.opera.com/developer/
-- Package: `extensions/geonomore-chromium-5.1.2.zip` (`node src/tools/build.js chromium`)
-- Version: 5.1.2
+- Package: `extensions/geonomore-chromium-5.1.3.zip` (`node src/tools/build.js chromium`)
+- Version: 5.1.3
 - Author: Miabeyefendi - Mustafa Ihsan Albayrak
 - Contact mail: mustafaihsanalbayrak@hotmail.com
 - Website: https://geonomore.com   TODO: the domain is not live yet, put the real address here before submitting
@@ -118,7 +118,7 @@ Opera asks for anti aliased PNG with a transparent background where a transparen
 |---|---|
 | `storage` | Keeps your settings, presets, rules and log in the browser. Nothing leaves the machine. |
 | `privacy` | While the extension runs, turns on the browser WebRTC setting that stops a page from reading your local IP, and turns off DNS pre-resolving, link click pings and the Privacy Sandbox ad features (Topics, Protected Audience, ad measurement). Each can be switched off in Protection. All are cleared again when it stops. |
-| `declarativeNetRequestWithHostAccess` | Sets the Accept-Language request header so it matches the country you picked; without it the header would contradict the fake location. While the extension runs it also sends the Global Privacy Control header (Sec-GPC: 1) and removes tracking tags such as utm_* and fbclid from page addresses. Both can be switched off in Protection. |
+| `declarativeNetRequestWithHostAccess` | Sets the Accept-Language request header so it matches the language you chose to show; with your real language the header is left alone. While the extension runs it also sends the Global Privacy Control header (Sec-GPC: 1) and removes tracking tags such as utm_* and fbclid from page addresses. Both can be switched off in Protection. |
 | `host_permissions: <all_urls>` | Both content scripts load on every page, because the location a site sees can only be changed inside that page. The user decides in the Sites tab where the fake values apply; where the extension is off or the site is excluded, the page gets the real values and nothing about the chosen location is handed to it. |
 
 We do not collect, transmit or sell any user data.

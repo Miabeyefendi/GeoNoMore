@@ -7,7 +7,7 @@
 
 # GeoNoMore
 
-**在 Chrome 和 Firefox 中伪造 GPS 位置，时区和语言同步跟随，不露任何破绽。**
+**在 Chrome 和 Firefox 中伪造 GPS 位置，时区同步跟随，语言由你决定。**
 
 [![许可证: 源码公开](https://img.shields.io/badge/License-Source_available-A78BFA?style=for-the-badge&logoColor=white)](../../LICENSE)
 [![Version](https://img.shields.io/github/v/release/Miabeyefendi/GeoNoMore?style=for-the-badge&color=F59E0B&label=版本)](https://github.com/Miabeyefendi/GeoNoMore/releases/latest)
@@ -32,7 +32,7 @@
 ## ✨ 亮点
 
 - **伪造 GPS 位置** - 每个询问你位置的网站都会得到你选择的地点，包括 watchPosition 实时追踪
-- **时区与语言同步** - Intl、Date、Temporal、navigator.language 和 Accept-Language 都与伪造地点一致
+- **时区同步，语言自选** - Intl、Date 和 Temporal 与伪造地点一致；网站拿到的是你的真实语言、英语或该地点的语言
 - **三种模式** - 固定点、隐私区域内的随机点，或自动步行、骑行、驾驶的路线
 - **按网站设置规则** - 全部网站、仅列表内或列表外全部网站生效，也可以给单个网站设置独立位置
 - **防泄露** - WebRTC 本地 IP、Web Worker、页面创建的框架，以及页面自己发起的 IP 查询
@@ -78,11 +78,11 @@ node src/tools/build.js
 
 每个发行版附带的文件，由本仓库通过 `node src/tools/build.js` 构建，纯 JavaScript，未压缩混淆:
 
-| 文件 | 说明 | SHA-256 (5.1.2) |
+| 文件 | 说明 | SHA-256 (5.1.3) |
 |---|---|---|
-| `geonomore-chromium-5.1.2.zip` | Chrome、Edge、Brave 和 Opera 安装包 | `292e0b970c0340010dd059df28d6ff1398645b7d003ef4fd519cabcaca60979d` |
-| `geonomore-firefox-5.1.2.zip` | Firefox 与 Android 版 Firefox 安装包 | `e4c7ea38c872a51fa9d9671aa6aa6dcc3992a56cc57f4670b0584d607b21f9ec` |
-| `geonomore-5.1.2-source.zip` | 供商店审核的源码包，见 [BUILD.md](../../docs/guides/BUILD.md) | `d843b96a0a5b130768cb1365c4409b24fe23f240552b389e9369addcc6409da7` |
+| `geonomore-chromium-5.1.3.zip` | Chrome、Edge、Brave 和 Opera 安装包 | `720e8eedb979955352045eb3e9156a9dc9d26b4fad1fe1e953fb4d5d06330f3a` |
+| `geonomore-firefox-5.1.3.zip` | Firefox 与 Android 版 Firefox 安装包 | `5b2f2ebdac8b6bd25948f69997389f3c5471295416f265f257725ce084316b70` |
+| `geonomore-5.1.3-source.zip` | 供商店审核的源码包，见 [BUILD.md](../../docs/guides/BUILD.md) | `d7b28112cff40bb54a1ceb347a621ee32a7154cacb84af7a6e9086110557a9c0` |
 
 </details>
 
@@ -112,8 +112,8 @@ node src/tools/build.js
 <table>
 <tr>
   <td align="center" width="50%">
-    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="所有线索说法一致: 时区、语言和 IP 查询都跟随你选择的地点"/><br/>
-    <sub><b>所有线索说法一致</b> · 时区、语言和 IP 查询都跟随你选择的地点</sub>
+    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="所有线索说法一致: 时区和 IP 查询跟随你选择的地点，语言可选"/><br/>
+    <sub><b>所有线索说法一致</b> · 时区和 IP 查询跟随你选择的地点，语言可选</sub>
   </td>
   <td align="center" width="50%">
     <img src="../../design/marketing/chrome-store-v2/4-moving.png" width="100%" alt="停留或移动: 地图上自动前进的路线"/><br/>

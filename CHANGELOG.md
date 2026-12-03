@@ -33,6 +33,21 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 ---
 
+## [5.1.3] - 2026-12-03
+
+### Added
+
+- Language is now its own choice: your real language, English, the language of the chosen place, or one you type. It is in the popup and on the Identity tab.
+- "Pause here" in the popup switches GeoNoMore off on the current site and reloads it. Paused sites are listed on the Sites tab.
+- "Let Cloudflare checks see real values", on by default: only the Cloudflare "verify you are human" box sees your real language and time zone, so it is less likely to get stuck. The site around it still sees the fake ones. Switch it off on the Identity tab.
+- The IP check now warns when your fake language does not belong to the country of your connection.
+
+### Changed
+
+- New installations keep your real language until you choose otherwise, because a language that does not fit your connection can trip bot checks. Existing settings keep working as before.
+
+---
+
 ## [5.1.2] - 2026-11-27
 
 ### Changed
@@ -94,7 +109,8 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 <!-- Keep this link block at the bottom and add one line per release. -->
 
-[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.1.2...HEAD
+[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.1.3...HEAD
+[5.1.3]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.3
 [5.1.2]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.2
 [5.1.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.1
 [5.1.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.0

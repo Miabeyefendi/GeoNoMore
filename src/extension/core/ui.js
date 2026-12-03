@@ -109,7 +109,11 @@ var GNM_PROT_ONLY = {
 
 function gnmProtCount(cfg) {
   var n = 0;
-  GNM_PROT_ON.forEach(function (k) { if (cfg[k] !== false) n++; });
+  GNM_PROT_ON.forEach(function (k) {
+    // Gercek dil kipinde uc dil korumasi calismiyor
+    if (cfg.localeMode === 'real' && /^(localeSpoof|localeIntl|acceptLanguage)$/.test(k)) return;
+    if (cfg[k] !== false) n++;
+  });
   GNM_PROT_OFF.forEach(function (k) { if (cfg[k] === true) n++; });
   var here = typeof gnmBrowser === 'function' ? gnmBrowser() : 'chromium';
   Object.keys(GNM_PROT_ONLY).forEach(function (k) {

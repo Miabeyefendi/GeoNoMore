@@ -7,7 +7,7 @@
 
 # GeoNoMore
 
-**Falsea tu ubicación GPS en Chrome y Firefox, con la zona horaria y el idioma en sintonía para que nada te delate.**
+**Falsea tu ubicación GPS en Chrome y Firefox, con la zona horaria en sintonía y el idioma a tu elección.**
 
 [![Licencia: código a la vista](https://img.shields.io/badge/License-Source_available-A78BFA?style=for-the-badge&logoColor=white)](../../LICENSE)
 [![Version](https://img.shields.io/github/v/release/Miabeyefendi/GeoNoMore?style=for-the-badge&color=F59E0B&label=versión)](https://github.com/Miabeyefendi/GeoNoMore/releases/latest)
@@ -32,7 +32,7 @@
 ## ✨ Lo destacado
 
 - **Ubicación GPS falsa** - cada sitio que pregunta dónde estás recibe el lugar que elegiste, incluido el seguimiento en vivo con watchPosition
-- **Zona horaria e idioma en sintonía** - Intl, Date, Temporal, navigator.language y Accept-Language coinciden con el lugar falso
+- **Zona horaria en sintonía, idioma a tu gusto** - Intl, Date y Temporal coinciden con el lugar falso; los sitios reciben tu idioma real, inglés o el idioma de ese lugar
 - **Tres modos** - un punto fijo, un punto al azar dentro de una zona de privacidad o una ruta que camina, pedalea o conduce sola
 - **Reglas por sitio** - en todas partes, solo en una lista o en todas partes salvo una lista, y un sitio puede tener su propia ubicación
 - **Protección contra fugas** - IP local por WebRTC, web workers, marcos que crea la página y consultas de IP que hace la propia página
@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Archivos adjuntos a cada versión, compilados desde este repositorio con `node src/tools/build.js`, JavaScript plano, sin minificar:
 
-| Archivo | Qué es | SHA-256 (5.1.2) |
+| Archivo | Qué es | SHA-256 (5.1.3) |
 |---|---|---|
-| `geonomore-chromium-5.1.2.zip` | Paquete para Chrome, Edge, Brave y Opera | `292e0b970c0340010dd059df28d6ff1398645b7d003ef4fd519cabcaca60979d` |
-| `geonomore-firefox-5.1.2.zip` | Paquete para Firefox y Firefox para Android | `e4c7ea38c872a51fa9d9671aa6aa6dcc3992a56cc57f4670b0584d607b21f9ec` |
-| `geonomore-5.1.2-source.zip` | Paquete de código para la revisión de la tienda, ver [BUILD.md](../../docs/guides/BUILD.md) | `d843b96a0a5b130768cb1365c4409b24fe23f240552b389e9369addcc6409da7` |
+| `geonomore-chromium-5.1.3.zip` | Paquete para Chrome, Edge, Brave y Opera | `720e8eedb979955352045eb3e9156a9dc9d26b4fad1fe1e953fb4d5d06330f3a` |
+| `geonomore-firefox-5.1.3.zip` | Paquete para Firefox y Firefox para Android | `5b2f2ebdac8b6bd25948f69997389f3c5471295416f265f257725ce084316b70` |
+| `geonomore-5.1.3-source.zip` | Paquete de código para la revisión de la tienda, ver [BUILD.md](../../docs/guides/BUILD.md) | `d7b28112cff40bb54a1ceb347a621ee32a7154cacb84af7a6e9086110557a9c0` |
 
 </details>
 
@@ -112,8 +112,8 @@ Cada sitio que pregunta dónde estás recibe ahora ese lugar. La franja superior
 <table>
 <tr>
   <td align="center" width="50%">
-    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Todas las pistas cuentan la misma historia: zona horaria, idioma y consultas de IP siguen al lugar elegido"/><br/>
-    <sub><b>Todas las pistas cuentan la misma historia</b> · zona horaria, idioma y consultas de IP siguen al lugar elegido</sub>
+    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Todas las pistas cuentan la misma historia: zona horaria y consultas de IP siguen al lugar elegido, y el idioma si quieres"/><br/>
+    <sub><b>Todas las pistas cuentan la misma historia</b> · zona horaria y consultas de IP siguen al lugar elegido, y el idioma si quieres</sub>
   </td>
   <td align="center" width="50%">
     <img src="../../design/marketing/chrome-store-v2/4-moving.png" width="100%" alt="Quieto o en movimiento: una ruta en el mapa que avanza sola"/><br/>

@@ -4,7 +4,7 @@ Copy and paste sheet for the submission form. Fill it top to bottom, the order m
 
 - Store: https://partner.microsoft.com/dashboard/microsoftedge
 - Package: `extensions/geonomore-microsoft-5.0.0.zip` (`node src/tools/build.js microsoft`)
-- Version: 5.1.2
+- Version: 5.1.3
 - Author: Miabeyefendi - Mustafa Ihsan Albayrak
 - Contact mail: mustafaihsanalbayrak@hotmail.com
 - Website: https://geonomore.com   TODO: the domain is not live yet, put the real address here before submitting
@@ -114,7 +114,7 @@ No account, no sign up, no telemetry, no tracking, no ads. Settings stay in your
 |---|---|
 | `storage` | Keeps your settings, presets, rules and log in the browser. Nothing leaves the machine. |
 | `privacy` | While the extension runs, turns on the browser WebRTC setting that stops a page from reading your local IP, and turns off DNS pre-resolving, link click pings and the Privacy Sandbox ad features (Topics, Protected Audience, ad measurement). Each can be switched off in Protection. All are cleared again when it stops. |
-| `declarativeNetRequestWithHostAccess` | Sets the Accept-Language request header so it matches the country you picked; without it the header would contradict the fake location. While the extension runs it also sends the Global Privacy Control header (Sec-GPC: 1) and removes tracking tags such as utm_* and fbclid from page addresses. Both can be switched off in Protection. |
+| `declarativeNetRequestWithHostAccess` | Sets the Accept-Language request header so it matches the language you chose to show; with your real language the header is left alone. While the extension runs it also sends the Global Privacy Control header (Sec-GPC: 1) and removes tracking tags such as utm_* and fbclid from page addresses. Both can be switched off in Protection. |
 | `host_permissions: <all_urls>` | Both content scripts load on every page, because the location a site sees can only be changed inside that page. The user decides in the Sites tab where the fake values apply; where the extension is off or the site is excluded, the page gets the real values and nothing about the chosen location is handed to it. |
 
 **Data collection**: none.

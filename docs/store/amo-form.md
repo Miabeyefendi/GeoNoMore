@@ -87,7 +87,7 @@ content/injected.js inside a single IIFE, with the comments kept. Both source fi
 also in the package. To reproduce the submitted zip from the attached source package:
 install Node.js 18 or newer, then from the package root run
   node src/tools/build.js firefox
-The output releases/extensions/geonomore-firefox-5.1.2.zip is byte identical to the
+The output releases/extensions/geonomore-firefox-5.1.3.zip is byte identical to the
 submitted file. Nothing is downloaded during the build. Full steps: docs/guides/BUILD.md.
 
 WHY THE PAGE PATCH RUNS IN THE PAGE
@@ -113,6 +113,13 @@ tiles from the selected tile server when the settings page shows the map, the ad
 search to OpenStreetMap Nominatim when the user presses Search, and the IP check
 (geojs.io, then ipwho.is or freeipapi.com) when the user presses Check. The IP address
 is not stored or logged. No server of ours, no account, no telemetry.
+
+WHAT CHANGED IN 5.1.3
+Language is now a separate choice (real, English, the chosen place or typed). A new
+setting, on by default, leaves the challenges.cloudflare.com frame unpatched so the
+verification box is less likely to get stuck; the Accept-Language rules and the
+Server-Timing rule skip that host too. The popup can pause the extension on the
+current site.
 
 WHAT CHANGED IN 5.1.2
 Privacy fixes. Real location, time zone or language could be read through about:blank

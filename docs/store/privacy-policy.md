@@ -27,6 +27,10 @@ None of this is transmitted anywhere. Clearing the extension data or removing th
 
 Each request carries your real IP address, as any web request does. The address search and the IP check happen only when you start them. If you never open the settings page and use neither, the extension makes no request of its own. The country and city list works offline.
 
+## Bot check boxes
+
+A setting that is on by default lets the Cloudflare verification box (challenges.cloudflare.com) see your real language and time zone, because a mismatch with your connection can leave it stuck. Nothing about your chosen location is handed to it. You can switch this off.
+
 ## Permissions
 
 - `storage`: to keep the settings above on your device

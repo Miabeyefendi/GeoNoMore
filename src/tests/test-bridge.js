@@ -203,4 +203,25 @@ const ok = () => { n++; };
   ok();
 }
 
+// 8. Gercek dil kipi: sayfada dil taklidi kapali, IP-geo cevabi icin yalniz
+// sahte yerin ulke kodu. Durdurulan site ve Cloudflare kutusu: konuma dair
+// hicbir sey yok, durdurma listesi sayfaya gitmez.
+{
+  const real = cfgOf(bridge(Object.assign({}, FULL, { localeMode: 'real' }), 'https://baska.example'));
+  assert.strictEqual(real.localeSpoof, false);
+  assert.strictEqual(real.cc, 'JP');
+  const place = cfgOf(bridge(Object.assign({}, FULL, { localeMode: 'place' }), 'https://baska.example'));
+  assert.strictEqual(place.localeSpoof, true);
+  assert.strictEqual(place.cc, undefined);
+  ok();
+  [['https://test.example', { pausedSites: ['test.example'] }], ['https://challenges.cloudflare.com', {}]].forEach(([origin, extra]) => {
+    const b = bridge(Object.assign({}, FULL, extra), origin);
+    const m = b.sent[b.sent.length - 1].msg;
+    assert.strictEqual(m.active, false, origin);
+    const s = JSON.stringify(m.cfg);
+    ['"lat"', 'timeZone', 'pausedSites', '"cc"'].forEach(x => assert.ok(s.indexOf(x) < 0, 'gitmemeli: ' + x));
+    ok();
+  });
+}
+
 console.log('bridge: ' + n + ' kontrol gecti');

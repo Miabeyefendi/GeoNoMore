@@ -7,6 +7,23 @@
   var DATA = null;
   var cfg = null;
   var host = '';
+  var tabId = null;
+
+  function pausedHere() {
+    return (cfg.pausedSites || []).some(function (p) { return E.matches(host, p); });
+  }
+
+  function renderLanguage() {
+    var mode = cfg.localeMode || gnmLegacyLocaleMode(cfg);
+    var items = [
+      { value: 'real', text: T('popupLangReal') + ' (' + navigator.language + ')' },
+      { value: 'en', text: 'en-US' },
+      { value: 'place', text: T('popupLangPlace') }
+    ];
+    if (mode === 'custom') items.push({ value: 'custom', text: cfg.locale });
+    else if (mode === 'place') items[2].text += ' (' + cfg.locale + ')';
+    fill($('localeMode'), items, mode);
+  }
 
   // "Session boyunca" ile "tarayıcı kapanana kadar" bir uzantıda aynı şey,
   // tek seçenek olarak duruyor: browser.
@@ -66,10 +83,18 @@
       $('siteName').textContent = T('noSite');
       $('siteDot').className = 'dot';
       $('override').hidden = true;
+      $('pause').hidden = true;
       return;
     }
 
-    $('override').hidden = false;
+    $('pause').hidden = false;
+    $('pause').textContent = pausedHere() ? T('resumeHere') : T('pauseHere');
+    $('override').hidden = pausedHere();
+    if (pausedHere()) {
+      $('siteName').textContent = host;
+      $('siteDot').className = 'dot';
+      return;
+    }
 
     if (ov) {
       $('siteName').textContent = ov.until === 'browser'
@@ -105,7 +130,7 @@
     // Saat dilimi ve dil seçime göre kendiliğinden gelir, burada yalnız
     // gösteriliyor. Elle değiştirmek options'ın Consistency sekmesinde.
     $('tzField').textContent = cfg.timeZone;
-    $('localeField').textContent = cfg.locale;
+    renderLanguage();
     var moving = live();
     $('latField').textContent = (moving ? moving.lat : cfg.lat).toFixed(4);
     $('lonField').textContent = (moving ? moving.lon : cfg.lon).toFixed(4);
@@ -157,6 +182,31 @@
 
     $('power').addEventListener('click', function () { save({ enabled: !cfg.enabled }); });
 
+    $('localeMode').addEventListener('change', function () {
+      var v = this.value;
+      if (v === 'custom') return;
+      var patch = { localeMode: v, localeAuto: v !== 'en' };
+      var c = DATA.countries[cfg.country];
+      if (patch.localeAuto && c) patch.locale = c.locale;
+      if (v === 'en') patch.locale = 'en-US';
+      save(patch);
+    });
+
+    // Engel yenen sitede tek tikla kapatma. Saat dilimi sayfa omru boyunca
+    // sabit kaldigi icin sekme yenileniyor.
+    $('pause').addEventListener('click', function () {
+      var list = (cfg.pausedSites || []).slice();
+      if (pausedHere()) list = list.filter(function (p) { return !E.matches(host, p); });
+      else list.push(host.replace(/^www\./, ''));
+      GNM_LOG.add('ui', 'popup.set', { keys: ['pausedSites'] });
+      gnmSet({ pausedSites: list }, function (updated) {
+        cfg = updated;
+        render();
+        GNM_LOG.flush();
+        if (tabId !== null && chrome.tabs && chrome.tabs.reload) chrome.tabs.reload(tabId);
+      });
+    });
+
     $('override').addEventListener('change', function () {
       var v = this.value;
       if (!v) return;
@@ -188,7 +238,7 @@
     if (!chrome.tabs || !chrome.tabs.query) return done();
     chrome.tabs.query({ active: true, currentWindow: true }, function (tabs) {
       var url = tabs && tabs[0] && tabs[0].url;
-      if (url && /^https?:/i.test(url)) host = E.hostOf(url);
+      if (url && /^https?:/i.test(url)) { host = E.hostOf(url); tabId = tabs[0].id; }
       done();
     });
   }

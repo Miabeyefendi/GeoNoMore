@@ -164,7 +164,7 @@
   //   - kayitli yerlerden yalniz zamanlamanin kullandiklari, adlari p0, p1...
   //   - kapaliysa ya da bu site haric tutulmussa konuma dair hicbir sey yok
   var FLAG_KEYS = ['enabled', 'gpc', 'denyWhenOff', 'maskNative', 'harden', 'workerPatch',
-    'windowName', 'lowMemory', 'logging', 'logVerbose', 'localeSpoof', 'localeIntl',
+    'windowName', 'lowMemory', 'logging', 'logVerbose', 'localeMode', 'localeSpoof', 'localeIntl',
     'tzDeep', 'ipGeo', 'webrtcRelay', 'watchInterval'];
   var PROFILE_KEYS = ['lat', 'lon', 'privacy', 'exact', 'zone', 'timeZone', 'locale',
     'accuracyMode', 'accuracyM', 'jitterPeriod', 'motion'];
@@ -180,7 +180,13 @@
     // Parmak izi anahtarlari (fpCanvas, fpDevice...) yalniz acik/kapali bayragi
     for (k in cfg) if (/^fp[A-Z]/.test(k) && typeof cfg[k] === 'boolean') out[k] = cfg[k];
 
+    var realLang = cfg.localeMode === 'real';
+    if (realLang) out.localeSpoof = false;
+
     if (!active()) return out;
+
+    // Dil sahte yerden gelmiyorsa IP-geo cevabinin ulke kodu icin yalniz ulke
+    if ((realLang || cfg.localeMode === 'en') && cfg.country) out.cc = cfg.country;
 
     for (var j = 0; j < PROFILE_KEYS.length; j++) {
       k = PROFILE_KEYS[j];

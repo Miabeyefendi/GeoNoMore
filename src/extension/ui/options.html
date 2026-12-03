@@ -331,9 +331,15 @@
             <input id="tz" type="text" spellcheck="false">
           </div>
           <div class="field">
-            <label data-i18n="locale" for="locale"></label>
-            <label class="check"><input id="localeAuto" type="checkbox"><span data-i18n="localeAuto"></span></label>
-            <input id="locale" type="text" spellcheck="false" placeholder="tr-TR">
+            <label data-i18n="locale" for="localeMode"></label>
+            <select id="localeMode">
+              <option value="real" data-i18n="localeModeReal"></option>
+              <option value="en" data-i18n="localeModeEn"></option>
+              <option value="place" data-i18n="localeModePlace"></option>
+              <option value="custom" data-i18n="localeModeCustom"></option>
+            </select>
+            <input id="locale" type="text" spellcheck="false" placeholder="tr-TR" data-i18n-title="locale">
+            <p class="hint" id="localeWarn" data-i18n="localePlaceWarn" hidden></p>
           </div>
         </div>
         <div class="card span-6">
@@ -350,6 +356,9 @@
             </div>
             <div class="opt">
               <div class="lblrow"><label class="check"><input id="tzDeep" type="checkbox"><span data-i18n="tzDeep"></span></label><button class="help" type="button" data-i18n-title="tzDeepHint" data-tip="tzDeepHint" aria-label="?">?</button></div>
+            </div>
+            <div class="opt">
+              <div class="lblrow"><label class="check"><input id="challengeReal" type="checkbox"><span data-i18n="challengeReal"></span></label><button class="help" type="button" data-i18n-title="challengeRealHint" data-tip="challengeRealHint" aria-label="?">?</button></div>
             </div>
             <div class="opt">
               <div class="lblrow"><label class="check"><input id="ipGeo" type="checkbox"><span data-i18n="spoofIpGeo"></span></label><button class="help" type="button" data-i18n-title="spoofIpGeoHint" data-tip="spoofIpGeoHint" aria-label="?">?</button><button class="warnbadge" type="button" data-i18n-title="ipWarn" data-tip="ipWarn" aria-label="!">!</button></div>
@@ -505,6 +514,10 @@ edge://settings/content/location      Block</pre>
 <label class="check"><input type="radio" name="sm" value="except"><span data-i18n="modeExcept"></span></label>
 </div>
 <textarea id="siteList" rows="6" spellcheck="false" data-i18n-ph="siteListPlaceholder"></textarea>
+<div class="field">
+  <div class="lblrow"><label for="pausedSites" data-i18n="pausedSites"></label><button class="help" type="button" data-i18n-title="pausedSitesHint" data-tip="pausedSitesHint" aria-label="?">?</button></div>
+  <textarea id="pausedSites" rows="3" spellcheck="false" data-i18n-ph="siteListPlaceholder"></textarea>
+</div>
         </div>
 
         <div class="card span-6">

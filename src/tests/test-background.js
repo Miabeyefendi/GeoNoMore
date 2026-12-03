@@ -296,7 +296,7 @@ const events = () => plain(LOG).map(e => e.e);
   // betikler gercek dilimi okuyordu. Uzantinin kapali oldugu siteye ve kendi
   // dilimi olabilecek siteye sahte deger GITMEMELI.
   {
-    const boot = c => { sync(cfg(c)); const r = plain(ruleCall(8)); return r && r.addRules[0]; };
+    const boot = c => { sync(cfg(Object.assign({ challengeReal: false }, c))); const r = plain(ruleCall(8)); return r && r.addRules[0]; };
     let r = boot({ timeZone: 'Asia/Tokyo', locale: 'ja-JP' });
     assert.ok(r, 'acikken acilis kurali kurulmali');
     assert.deepStrictEqual(r.action.responseHeaders[0],
@@ -401,7 +401,7 @@ const events = () => plain(LOG).map(e => e.e);
     assert.deepStrictEqual(s.sub.condition.initiatorDomains, ['a.com', 'b.org'], 'alt istekler isteyen sayfaya gore');
     assert.strictEqual(s.sub.condition.requestDomains, undefined);
 
-    sync(cfg({ siteMode: 'except', siteList: ['a.com'] }));
+    sync(cfg({ siteMode: 'except', siteList: ['a.com'], challengeReal: false }));
     s = split();
     assert.deepStrictEqual(s.nav.condition.excludedRequestDomains, ['a.com']);
     assert.deepStrictEqual(s.sub.condition.excludedInitiatorDomains, ['a.com']);
@@ -433,5 +433,34 @@ const events = () => plain(LOG).map(e => e.e);
     assert.deepStrictEqual(wipe({ reason: 'install' }), []);
   }
 
-  console.log('background: 18 kontrol gecti');
+  // 19. Dil kipi basliga yansir.
+  {
+    const lang = () => withHeader('Accept-Language').map(r => r.action.requestHeaders[0].value);
+    sync(cfg({ localeMode: 'real' }));
+    assert.deepStrictEqual(lang(), [], 'gercek dil kipinde baslik degismez');
+    const boot = plain((ruleCall(8) || { addRules: [] }).addRules);
+    assert.ok(!boot.length || /\|"$/.test(boot[0].action.responseHeaders[0].value), 'acilis degerinde dil olmamali');
+    sync(cfg({ localeMode: 'en' }));
+    assert.ok(lang().length && lang().every(v => /^en-US/.test(v)), 'Ingilizce kipinde en-US: ' + lang());
+  }
+
+  // 20. Cloudflare kutusu ve durdurulan siteler butun baslik kurallarinin disinda.
+  {
+    const CF = 'challenges.cloudflare.com';
+    const rulesNow = () => withHeader('Accept-Language').concat(plain((ruleCall(8) || { addRules: [] }).addRules));
+    ['all', 'only', 'except'].forEach(mode => {
+      sync(cfg({ siteMode: mode, siteList: ['a.com'], pausedSites: ['bol.com'], timeZone: 'Asia/Tokyo' }));
+      const rs = rulesNow();
+      assert.ok(rs.length >= 3, mode + ': kurallar kurulmali');
+      rs.forEach(r => {
+        const c = r.condition;
+        [CF, 'bol.com'].forEach(d => assert.ok((c.excludedRequestDomains || []).indexOf(d) >= 0, mode + ' kural ' + r.id + ' hedefte haric degil: ' + d));
+        if (c.resourceTypes.indexOf('main_frame') < 0) [CF, 'bol.com'].forEach(d => assert.ok((c.excludedInitiatorDomains || []).indexOf(d) >= 0, 'kural ' + r.id + ' isteyende haric degil: ' + d));
+      });
+    });
+    sync(cfg({ challengeReal: false }));
+    assert.ok(rulesNow().every(r => (r.condition.excludedRequestDomains || []).indexOf(CF) < 0), 'ayar kapaliyken muafiyet yok');
+  }
+
+  console.log('background: 20 kontrol gecti');
 })().catch(e => { console.error(e.message); process.exit(1); });

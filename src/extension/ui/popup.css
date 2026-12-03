@@ -666,6 +666,7 @@ select:focus-visible { border-color: var(--accentInk); }
 /* Bu site: nokta, alan adi, gecici izin secimi tek satir */
 .sitetile {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
 }
@@ -689,6 +690,10 @@ select:focus-visible { border-color: var(--accentInk); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.tile select.langsel { margin-top: 2px; font-size: var(--fs-xs); }
+/* Durdurma dugmesi kendi satirinda: yan yana olunca site adi "w..." kaliyordu */
+.sitetile #pause { flex: 1 0 100%; text-align: right; }
 
 .ovr {
   flex: 0 0 auto;

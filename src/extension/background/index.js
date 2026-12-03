@@ -165,6 +165,19 @@ chrome.runtime.onMessage.addListener(function (msg, sender) {
 
 // --- Accept-Language ------------------------------------------------------
 
+// Sitelere soylenen taban dil. Gercek dil kipinde hicbiri.
+function gnmLocale(cfg) {
+  if (cfg.localeMode === 'real') return '';
+  return cfg.localeMode === 'en' ? 'en-US' : cfg.locale;
+}
+
+// Hicbir baslik kuralinin dokunmadigi adresler: Cloudflare kontrol kutusu
+// (ayar acikken) ve popup'tan durdurulan siteler. engine.activeFor ile ayni.
+function gnmExempt(cfg) {
+  var out = cfg.challengeReal !== false ? ['challenges.cloudflare.com'] : [];
+  return out.concat((cfg.pausedSites || []).map(gnmDomain).filter(Boolean));
+}
+
 // "tr-TR" -> "tr-TR,tr;q=0.9,en;q=0.8"
 function gnmLanguageHeader(locale) {
   var l = String(locale || '').trim();
@@ -199,12 +212,16 @@ function gnmLanguageRules(cfg, value) {
   var mode = (cfg && cfg.siteMode) || 'all';
   var listed = (cfg.siteList || []).map(gnmDomain).filter(Boolean);
   if (mode === 'only' && !listed.length) return [];
+  var exempt = gnmExempt(cfg);
   var make = function (id, types, key) {
     var condition = { urlFilter: '*', resourceTypes: types };
     if (mode === 'only') condition[key] = listed.slice();
-    else if (mode === 'except' && listed.length) {
-      condition['excluded' + key.charAt(0).toUpperCase() + key.slice(1)] = listed.slice();
-    }
+    var out = mode === 'except' ? listed.slice() : [];
+    var excl = 'excluded' + key.charAt(0).toUpperCase() + key.slice(1);
+    if (out.length || exempt.length) condition[excl] = out.concat(exempt);
+    // Alt isteklerde muaf adres hedef olarak da disarida: sayfadan Cloudflare'e
+    // giden istek de gercek dili tasisin
+    if (key === 'initiatorDomains' && exempt.length) condition.excludedRequestDomains = exempt.slice();
     return {
       id: id,
       priority: 1,
@@ -248,7 +265,7 @@ function gnmSyncLanguage(cfg) {
     return;
   }
 
-  var value = cfg && cfg.enabled && cfg.acceptLanguage ? gnmLanguageHeader(cfg.locale) : null;
+  var value = cfg && cfg.enabled && cfg.acceptLanguage ? gnmLanguageHeader(gnmLocale(cfg)) : null;
   var rules = value ? gnmLanguageRules(cfg, value) : [];
 
   try {
@@ -419,22 +436,23 @@ function gnmBootRule(cfg, now) {
   if (ov && (ov.until === 'browser' || now < ov.expiresAt)) return null;
 
   var tz = GNM_BOOT_TZ.test(cfg.timeZone || '') ? cfg.timeZone : '';
-  var locale = cfg.localeSpoof !== false && GNM_BOOT_LOCALE.test(cfg.locale || '') ? cfg.locale : '';
+  var base = gnmLocale(cfg);
+  var locale = cfg.localeSpoof !== false && GNM_BOOT_LOCALE.test(base || '') ? base : '';
   if (!tz && !locale) return null;
 
   var own = (cfg.siteProfiles || []).map(function (r) { return gnmDomain(r.pattern); }).filter(Boolean);
   var listed = (cfg.siteList || []).map(gnmDomain).filter(Boolean);
   var mode = cfg.siteMode || 'all';
   var condition = { resourceTypes: ['main_frame', 'sub_frame'] };
+  var skip = own.concat(gnmExempt(cfg));
   if (mode === 'only') {
-    var only = listed.filter(function (d) { return own.indexOf(d) < 0; });
+    var only = listed.filter(function (d) { return skip.indexOf(d) < 0; });
     if (!only.length) return null;
     condition.requestDomains = only;
-    if (own.length) condition.excludedRequestDomains = own;
-  } else {
-    var out = mode === 'except' ? listed.concat(own) : own;
-    if (out.length) condition.excludedRequestDomains = out;
+  } else if (mode === 'except') {
+    skip = listed.concat(skip);
   }
+  if (skip.length) condition.excludedRequestDomains = skip;
   return {
     id: GNM_BOOT_RULE_ID,
     priority: 1,

@@ -7,7 +7,7 @@
 
 # GeoNoMore
 
-**Fake your GPS location in Chrome and Firefox, with the time zone and language kept in step so nothing gives you away.**
+**Fake your GPS location in Chrome and Firefox, with the time zone kept in step and the language under your control.**
 
 [![License: source available](https://img.shields.io/badge/License-Source_available-A78BFA?style=for-the-badge&logoColor=white)](./LICENSE)
 [![Version](https://img.shields.io/github/v/release/Miabeyefendi/GeoNoMore?style=for-the-badge&color=F59E0B&label=version)](https://github.com/Miabeyefendi/GeoNoMore/releases/latest)
@@ -32,7 +32,7 @@
 ## ✨ Highlights
 
 - **Fake GPS location** - every site that asks where you are gets the place you picked, live watchPosition tracking included
-- **Time zone and language in step** - Intl, Date, Temporal, navigator.language and Accept-Language all match the fake place
+- **Time zone in step, language your way** - Intl, Date and Temporal match the fake place; sites get your real language, English or the language of that place
 - **Three modes** - a fixed point, a random point inside a privacy zone, or a route that walks, cycles or drives itself
 - **Per site rules** - run everywhere, only on a list or everywhere except a list, and give one site its own location
 - **Leak protection** - WebRTC local IP, web workers, frames a page creates and IP lookups the page makes itself
@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Files attached to each release, built from this repository with `node src/tools/build.js`, plain JavaScript, not minified:
 
-| File | What it is | SHA-256 (5.1.2) |
+| File | What it is | SHA-256 (5.1.3) |
 |---|---|---|
-| `geonomore-chromium-5.1.2.zip` | Package for Chrome, Edge, Brave and Opera | `292e0b970c0340010dd059df28d6ff1398645b7d003ef4fd519cabcaca60979d` |
-| `geonomore-firefox-5.1.2.zip` | Package for Firefox and Firefox for Android | `e4c7ea38c872a51fa9d9671aa6aa6dcc3992a56cc57f4670b0584d607b21f9ec` |
-| `geonomore-5.1.2-source.zip` | Source package for store review, see [BUILD.md](./docs/guides/BUILD.md) | `d843b96a0a5b130768cb1365c4409b24fe23f240552b389e9369addcc6409da7` |
+| `geonomore-chromium-5.1.3.zip` | Package for Chrome, Edge, Brave and Opera | `720e8eedb979955352045eb3e9156a9dc9d26b4fad1fe1e953fb4d5d06330f3a` |
+| `geonomore-firefox-5.1.3.zip` | Package for Firefox and Firefox for Android | `5b2f2ebdac8b6bd25948f69997389f3c5471295416f265f257725ce084316b70` |
+| `geonomore-5.1.3-source.zip` | Source package for store review, see [BUILD.md](./docs/guides/BUILD.md) | `d7b28112cff40bb54a1ceb347a621ee32a7154cacb84af7a6e9086110557a9c0` |
 
 </details>
 
@@ -112,8 +112,8 @@ Every site that asks where you are now gets that place. The top strip of the set
 <table>
 <tr>
   <td align="center" width="50%">
-    <img src="./design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Every clue tells the same story: time zone, language and IP lookups follow the place you pick"/><br/>
-    <sub><b>Every clue tells the same story</b> · time zone, language and IP lookups follow the place you pick</sub>
+    <img src="./design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Every clue tells the same story: time zone and IP lookups follow the place you pick, the language too if you want"/><br/>
+    <sub><b>Every clue tells the same story</b> · time zone and IP lookups follow the place you pick, the language too if you want</sub>
   </td>
   <td align="center" width="50%">
     <img src="./design/marketing/chrome-store-v2/4-moving.png" width="100%" alt="Stand still, or keep moving: a route on the map that walks itself"/><br/>

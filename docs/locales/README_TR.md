@@ -7,7 +7,7 @@
 
 # GeoNoMore
 
-**Chrome ve Firefox'ta GPS konumunu sahtele; saat dilimi ve dil de onunla uyumlu kalsın, hiçbir şey seni ele vermesin.**
+**Chrome ve Firefox'ta GPS konumunu sahtele; saat dilimi onunla uyumlu kalsın, dil senin seçimin olsun.**
 
 [![Lisans: kaynağı açık](https://img.shields.io/badge/License-Source_available-A78BFA?style=for-the-badge&logoColor=white)](../../LICENSE)
 [![Version](https://img.shields.io/github/v/release/Miabeyefendi/GeoNoMore?style=for-the-badge&color=F59E0B&label=sürüm)](https://github.com/Miabeyefendi/GeoNoMore/releases/latest)
@@ -32,7 +32,7 @@
 ## ✨ Öne çıkanlar
 
 - **Sahte GPS konumu** - nerede olduğunu soran her site seçtiğin yeri alır, canlı watchPosition takibi dahil
-- **Uyumlu saat dilimi ve dil** - Intl, Date, Temporal, navigator.language ve Accept-Language sahte yerle aynı şeyi söyler
+- **Uyumlu saat dilimi, dil senden** - Intl, Date ve Temporal sahte yere uyar; sitelere gerçek dilin, İngilizce ya da o yerin dili gider
 - **Üç mod** - sabit nokta, gizlilik bölgesi içinde rastgele nokta ya da kendi kendine yürüyen, bisiklete binen veya araba süren bir rota
 - **Site başına kurallar** - her yerde, yalnız bir listede ya da liste dışında her yerde çalışır; bir siteye kendi konumunu verebilirsin
 - **Sızıntı koruması** - WebRTC yerel IP, web worker'lar, sayfanın açtığı çerçeveler ve sayfanın kendi yaptığı IP sorguları
@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Her sürüme eklenen dosyalar; bu depodan `node src/tools/build.js` ile derlenir, düz JavaScript, küçültülmemiş:
 
-| Dosya | Ne olduğu | SHA-256 (5.1.2) |
+| Dosya | Ne olduğu | SHA-256 (5.1.3) |
 |---|---|---|
-| `geonomore-chromium-5.1.2.zip` | Chrome, Edge, Brave ve Opera paketi | `292e0b970c0340010dd059df28d6ff1398645b7d003ef4fd519cabcaca60979d` |
-| `geonomore-firefox-5.1.2.zip` | Firefox ve Android için Firefox paketi | `e4c7ea38c872a51fa9d9671aa6aa6dcc3992a56cc57f4670b0584d607b21f9ec` |
-| `geonomore-5.1.2-source.zip` | Mağaza incelemesi için kaynak paketi, bkz. [BUILD.md](../../docs/guides/BUILD.md) | `d843b96a0a5b130768cb1365c4409b24fe23f240552b389e9369addcc6409da7` |
+| `geonomore-chromium-5.1.3.zip` | Chrome, Edge, Brave ve Opera paketi | `720e8eedb979955352045eb3e9156a9dc9d26b4fad1fe1e953fb4d5d06330f3a` |
+| `geonomore-firefox-5.1.3.zip` | Firefox ve Android için Firefox paketi | `5b2f2ebdac8b6bd25948f69997389f3c5471295416f265f257725ce084316b70` |
+| `geonomore-5.1.3-source.zip` | Mağaza incelemesi için kaynak paketi, bkz. [BUILD.md](../../docs/guides/BUILD.md) | `d7b28112cff40bb54a1ceb347a621ee32a7154cacb84af7a6e9086110557a9c0` |
 
 </details>
 
@@ -112,8 +112,8 @@ Nerede olduğunu soran her site artık o yeri alır. Ayar sayfasının üst şer
 <table>
 <tr>
   <td align="center" width="50%">
-    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Her ipucu aynı şeyi söyler: saat dilimi, dil ve IP sorguları seçtiğin yere uyar"/><br/>
-    <sub><b>Her ipucu aynı şeyi söyler</b> · saat dilimi, dil ve IP sorguları seçtiğin yere uyar</sub>
+    <img src="../../design/marketing/chrome-store-v2/2-identity.png" width="100%" alt="Her ipucu aynı şeyi söyler: saat dilimi ve IP sorguları seçtiğin yere uyar, istersen dil de"/><br/>
+    <sub><b>Her ipucu aynı şeyi söyler</b> · saat dilimi ve IP sorguları seçtiğin yere uyar, istersen dil de</sub>
   </td>
   <td align="center" width="50%">
     <img src="../../design/marketing/chrome-store-v2/4-moving.png" width="100%" alt="Dur ya da hareket et: haritada kendi kendine yürüyen bir rota"/><br/>
