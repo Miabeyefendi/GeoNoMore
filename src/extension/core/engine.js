@@ -244,6 +244,25 @@ function gnmEngineFactory() {
     return { lat: last[0], lon: last[1], speed: 0, heading: legs[legs.length - 1].bearing, at: pts.length - 1 };
   }
 
+  // "Bu site bozuldu": popup'tan site basina kapatilan katmanlar.
+  // cfg.siteFixes = { 'ornek.com': ['workers', 'ip'] }
+  var FIX_LAYERS = { workers: 'workerPatch', frames: 'harden', ip: 'ipGeo', intl: 'localeIntl' };
+
+  function applyFixes(cfg, origin) {
+    var all = cfg && cfg.siteFixes;
+    if (!all) return cfg;
+    var host = hostOf(origin), out = null;
+    Object.keys(all).forEach(function (p) {
+      if (!matches(host, p)) return;
+      (all[p] || []).forEach(function (layer) {
+        if (!FIX_LAYERS[layer]) return;
+        if (!out) out = Object.assign({}, cfg);
+        out[FIX_LAYERS[layer]] = false;
+      });
+    });
+    return out || cfg;
+  }
+
   // Bu sayfada çalışıyor muyuz. Kararı hem yalıtılmış dünya (bridge) hem de
   // sayfa dünyası (patch) buradan alıyor ki ikisi ayrı düşmesin.
   function activeFor(cfg, origin) {
@@ -358,6 +377,8 @@ function gnmEngineFactory() {
     matches: matches,
     hostOf: hostOf,
     activeFor: activeFor,
+    applyFixes: applyFixes,
+    FIX_LAYERS: FIX_LAYERS,
     scheduleAt: scheduleAt,
     motionAt: motionAt,
     BY: 'miabeyefendi',

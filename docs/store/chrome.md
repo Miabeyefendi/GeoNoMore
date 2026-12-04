@@ -3,8 +3,8 @@
 Copy and paste sheet for the submission form. Fill it top to bottom, the order matches the form.
 
 - Store: https://chrome.google.com/webstore/devconsole
-- Package: `extensions/geonomore-chromium-5.2.1.zip` (`node src/tools/build.js chromium`)
-- Version: 5.2.1
+- Package: `extensions/geonomore-chromium-5.3.0.zip` (`node src/tools/build.js chromium`)
+- Version: 5.3.0
 - Author: Miabeyefendi - Mustafa Ihsan Albayrak
 - Contact mail: mustafaihsanalbayrak@hotmail.com
 - Website: https://geonomore.com   TODO: the domain is not live yet, put the real address here before submitting
@@ -66,6 +66,7 @@ PER SITE CONTROL
 - Run everywhere, only on a list of sites, or everywhere except a list
 - Give a single site its own coordinates and its own privacy level
 - Ready made domain groups for social media, shopping, maps, streaming, banking, food delivery, travel and more, and you can add your own addresses to any group
+- A site stopped working? Switch single parts off for that site only
 - Temporary override: give one site your exact location for 5, 15, 30 or 60 minutes, or until the browser closes
 
 AUTOMATION
@@ -91,7 +92,7 @@ WHAT IT CANNOT DO
 
 Your IP address does not change and no browser extension can change it. A site that looks up your location on its own server still sees your real country. That needs a VPN. GeoNoMore is not a VPN, not a proxy and not a tunnel.
 
-A site can still read your real time zone or language through a service worker it installs, and your real language through SVG text that switches on the system language or through the width of some form buttons.
+A site can still read your real time zone or language through a service worker it installs or a shared worker it loads from a web address, and your real language through SVG text that switches on the system language or through the width of some form buttons.
 
 PRIVACY
 

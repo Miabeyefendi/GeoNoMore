@@ -190,9 +190,10 @@
     if (!cfg) return null;
     var out = {};
     var k;
+    var here = E.applyFixes(cfg, ORIGIN);   // popup'tan bu sitede kapatilan katmanlar
     for (var i = 0; i < FLAG_KEYS.length; i++) {
       k = FLAG_KEYS[i];
-      if (cfg[k] !== undefined) out[k] = cfg[k];
+      if (here[k] !== undefined) out[k] = here[k];
     }
     // Parmak izi anahtarlari (fpCanvas, fpDevice...) yalniz acik/kapali bayragi
     for (k in cfg) if (/^fp[A-Z]/.test(k) && typeof cfg[k] === 'boolean') out[k] = cfg[k];
@@ -201,6 +202,13 @@
     if (realLang) out.localeSpoof = false;
 
     if (!active()) return out;
+
+    // Firefox: http adresli worker betiklerini arka plan ag yanitinda yamaliyor
+    try {
+      if (chrome.runtime.getManifest().permissions.indexOf('webRequestFilterResponse') >= 0) {
+        out.netWorkers = true;
+      }
+    } catch (e) { /* yoksay */ }
 
     // Dil sahte yerden gelmiyorsa IP-geo cevabinin ulke kodu icin yalniz ulke
     if ((realLang || cfg.localeMode === 'en') && cfg.country) out.cc = cfg.country;

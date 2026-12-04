@@ -3,8 +3,8 @@
 Copy and paste sheet for the submission form. Fill it top to bottom, the order matches the form.
 
 - Store: https://addons.mozilla.org/developers/
-- Package: `extensions/geonomore-firefox-5.2.1.zip` (`node src/tools/build.js firefox`)
-- Version: 5.2.1
+- Package: `extensions/geonomore-firefox-5.3.0.zip` (`node src/tools/build.js firefox`)
+- Version: 5.3.0
 - Author: Miabeyefendi - Mustafa Ihsan Albayrak
 - Contact mail: mustafaihsanalbayrak@hotmail.com
 - Website: https://geonomore.com   TODO: the domain is not live yet, put the real address here before submitting
@@ -13,7 +13,7 @@ Copy and paste sheet for the submission form. Fill it top to bottom, the order m
 
 Free. A Mozilla account is enough. No compiling and no signing on your side: you upload the zip and AMO signs it into an xpi itself. Self distribution outside AMO is the only case that needs the signing API, and it is not needed here.
 
-The package must carry `browser_specific_settings.gecko.id`, and `extensions/geonomore-firefox-5.2.1.zip` already does. Also note Firefox runs the background as a script list rather than a service worker, which `src/tools/build.js` handles.
+The package must carry `browser_specific_settings.gecko.id`, and `extensions/geonomore-firefox-5.3.0.zip` already does. Also note Firefox runs the background as a script list rather than a service worker, which `src/tools/build.js` handles.
 
 Two things AMO validation rejects if they are missing or wrong:
 
@@ -80,6 +80,7 @@ PER SITE CONTROL
 - Run everywhere, only on a list of sites, or everywhere except a list
 - Give a single site its own coordinates and its own privacy level
 - Ready made domain groups for social media, shopping, maps, streaming, banking, food delivery, travel and more, and you can add your own addresses to any group
+- A site stopped working? Switch single parts off for that site only
 - Temporary override: give one site your exact location for 5, 15, 30 or 60 minutes, or until the browser closes
 
 AUTOMATION
@@ -105,7 +106,7 @@ WHAT IT CANNOT DO
 
 Your IP address does not change and no browser extension can change it. A site that looks up your location on its own server still sees your real country. That needs a VPN. GeoNoMore is not a VPN, not a proxy and not a tunnel.
 
-A site can still read your real time zone or language through a service worker it installs, and your real language through SVG text that switches on the system language or through the width of some form buttons.
+A site can still read your real language through SVG text that switches on the system language or through the width of some form buttons. A service worker a site installed before GeoNoMore gets the chosen values once the browser updates it, usually on your next visit.
 
 PRIVACY
 
@@ -159,6 +160,7 @@ is off or excluded, or for private windows. The IP address is not stored or logg
 | `storage` | Keeps your settings, presets, rules and log in the browser. Nothing leaves the machine. |
 | `privacy` | While the extension runs, turns on the browser WebRTC setting that stops a page from reading your local IP, and turns off DNS pre-resolving and link click pings. If the user opts in, it also turns on tracking protection in every window. Each can be switched off in Protection. All are cleared again when it stops. |
 | `declarativeNetRequestWithHostAccess` | Sets the Accept-Language request header so it matches the language you chose to show; with your real language the header is left alone. While the extension runs it also sends the Global Privacy Control header (Sec-GPC: 1) and removes tracking tags such as utm_* and fbclid from page addresses. Both can be switched off in Protection. |
+| `webRequest`, `webRequestBlocking`, `webRequestFilterResponse`, `webRequestFilterResponse.serviceWorkerScript` | A page cannot be patched from inside for service workers and shared workers, so they read the real time zone and language. For requests the browser marks as a worker script (`Sec-Fetch-Dest` worker, sharedworker or serviceworker) the extension writes its time zone and language patch in front of the response; the original script follows unchanged. No other response body is read, nothing is stored or sent. |
 | `host_permissions: <all_urls>` | Both content scripts load on every page, because the location a site sees can only be changed inside that page. The user decides in the Sites tab where the fake values apply; where the extension is off or the site is excluded, the page gets the real values and nothing about the chosen location is handed to it. |
 
 We do not collect, transmit or sell any user data.

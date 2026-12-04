@@ -33,6 +33,28 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 ---
 
+## [5.3.0] - 2026-12-04
+
+### Added
+
+- "Site broken here?" in the popup: switch web worker protection, frame protection, IP lookup answers or fake formats off for that site only, and copy a short diagnostics text. It holds no location, saved place or site address, and nothing is sent.
+
+### Changed
+
+- Firefox asks for new permissions (webRequest, webRequestBlocking, webRequestFilterResponse and its service worker variant) to protect service workers and shared workers.
+
+### Fixed
+
+- On sites with a strict content security policy, the extension no longer fires a security policy violation event that the page's own code could notice.
+
+### Security
+
+- A web worker that a page created from its own code in the first moment of loading could read your real time zone and language.
+- Firefox: service workers and shared workers loaded from a web address could read your real time zone and language. A service worker installed earlier gets the chosen values once the browser updates it, usually on your next visit.
+- Still open: in Chrome, Edge, Brave and Opera, service workers and shared workers loaded from a web address can read the real values, and a site with a strict content security policy that collects violation reports may still receive one. In every browser, SVG text that switches on the system language and the width of some form buttons can show your real language.
+
+---
+
 ## [5.2.1] - 2026-12-03
 
 ### Changed
@@ -138,7 +160,8 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 <!-- Keep this link block at the bottom and add one line per release. -->
 
-[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.2.1...HEAD
+[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.3.0...HEAD
+[5.3.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.3.0
 [5.2.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.1
 [5.2.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.0
 [5.1.3]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.1.3

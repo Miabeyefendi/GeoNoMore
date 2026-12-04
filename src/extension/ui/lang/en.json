@@ -315,5 +315,13 @@
   "profDrivingDesc": "Drives a car. Fast, waits at lights.",
   "profTrainDesc": "Like a train. Very fast, stops at stations.",
   "profFlightDesc": "Like a plane. Fastest, never stops in the air.",
-  "profStationaryDesc": "Stays put. Never moves."
+  "profStationaryDesc": "Stays put. Never moves.",
+  "brokenHere": "Site broken here?",
+  "brokenHint": "Switch parts off on this site only. The tab reloads. A site can read more of your real data while a part is off.",
+  "fixWorkers": "Web worker protection",
+  "fixFrames": "Frame protection",
+  "fixIp": "IP lookup answers",
+  "fixIntl": "Fake formats (numbers, dates)",
+  "diagCopy": "Copy diagnostics",
+  "diagCopied": "Copied"
 }

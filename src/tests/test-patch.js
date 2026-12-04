@@ -144,7 +144,9 @@ vm.runInContext(`
   // duruyor; test worker'a hangi kaynagin gittigini oradan okuyor.
   globalThis.__blobs = {};
   globalThis.__blobN = 0;
-  globalThis.Blob = function Blob(parts) { this.src = parts.join(''); };
+  globalThis.Blob = function Blob(parts) {
+    this.src = parts.map(function (p) { return p instanceof Blob ? p.src : String(p); }).join('');
+  };
   globalThis.URL = (function (B) {
     function U(a, b) { return b === undefined ? new B(a) : new B(a, b); }
     U.createObjectURL = function (blob) {
@@ -1105,5 +1107,47 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms || 5));
     assert.strictEqual(run('new DocumentPictureInPicture().window.__seen'), true);
   }
 
-  console.log('patch: 47 kontrol gecti');
+  // 48. Firefox: http adresli worker'i arka plan yamaliyor, sayfa dokunmuyor;
+  // sayfanin blob worker'i yine sayfada yamaniyor.
+  {
+    applyConfig(Object.assign({}, CFG, { netWorkers: true }), true);
+    run("globalThis.__n1 = new Worker('/w.js');");
+    assert.strictEqual(ctx.__n1.url, '/w.js', 'http worker arka plana birakilmali');
+    run("globalThis.__n2 = new Worker(URL.createObjectURL(new Blob(['self.n = 2;'])));");
+    assert.ok(/self\.n = 2;$/.test(run('__blobs[__n2.url]')), 'blob worker sayfada yamali olmali');
+    assert.ok(run('__blobs[__n2.url]').includes('"net":true'), 'ic ice worker icin ag bayragi gitmeli');
+    applyConfig(CFG, true);
+  }
+
+  // 49. Ayar gelmeden acilan blob worker acilis degeriyle yamaniyor; arka plan
+  // "nw" dediyse (worker yamasi kapali) dokunulmuyor.
+  {
+    const early = desc => {
+      const c = vm.createContext({ console, setTimeout, clearTimeout, URL, WeakMap, Reflect,
+        setInterval: () => 1, clearInterval: () => {} });
+      vm.runInContext(`
+        globalThis.window = globalThis;
+        globalThis.addEventListener = function () {};
+        globalThis.location = { origin: 'https://ilk.test', href: 'https://ilk.test/' };
+        globalThis.navigator = { geolocation: { getCurrentPosition() {}, watchPosition() { return 0; }, clearWatch() {} } };
+        globalThis.__blobs = {}; var n = 0;
+        globalThis.Blob = function Blob(p) { this.src = p.map(function (x) { return x instanceof Blob ? x.src : String(x); }).join(''); };
+        var U = function (a, b) { return { href: a }; };
+        U.createObjectURL = function (b) { var id = 'blob:https://ilk.test/' + (++n); __blobs[id] = b.src; return id; };
+        U.revokeObjectURL = function () {};
+        globalThis.URL = U;
+        globalThis.Worker = function Worker(u) { this.url = String(u); };
+        var nav = { serverTiming: [{ name: 'gnm', description: ${JSON.stringify(desc)} }] };
+        globalThis.performance = { getEntriesByType: function () { return [nav]; } };
+      `, c);
+      vm.runInContext('(' + vm.runInContext('gnmInjected', ctx) + ')(' + vm.runInContext('gnmEngineFactory', ctx) + ');', c);
+      vm.runInContext("var u = URL.createObjectURL(new Blob(['self.e = 1;'])); globalThis.__e = new Worker(u); URL.revokeObjectURL(u);", c);
+      return vm.runInContext('__blobs[__e.url]', c);
+    };
+    const patched = early('Asia/Tokyo|ja-JP');
+    assert.ok(patched.includes('"tz":"Asia/Tokyo"') && /self\.e = 1;$/.test(patched), 'ilk worker yamali olmali');
+    assert.strictEqual(early('Asia/Tokyo|ja-JP|nw'), 'self.e = 1;', 'worker yamasi kapaliyken dokunulmamali');
+  }
+
+  console.log('patch: 49 kontrol gecti');
 })().catch(e => { console.error(e.message); process.exit(1); });

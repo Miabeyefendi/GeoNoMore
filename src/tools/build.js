@@ -21,7 +21,7 @@ const SRC = path.join(ROOT, 'src', 'extension');
 const OUT = path.join(ROOT, 'releases', 'extensions');
 const DIST = OUT;
 
-const VERSION = '5.2.1';
+const VERSION = '5.3.0';
 const GECKO_ID = 'geonomore@miabeyefendi.dev';
 
 // İzinler hedef başına. Kaynak tek, ama Chrome ile Firefox ayrı tasarlanıyor:
@@ -34,7 +34,9 @@ const GECKO_ID = 'geonomore@miabeyefendi.dev';
 const PERMS = {
   common: ['storage', 'privacy', 'declarativeNetRequestWithHostAccess'],
   chromium: [],
-  firefox: []
+  // Service worker ve SharedWorker betiklerinin basina yama yazmak (ag yaniti)
+  firefox: ['webRequest', 'webRequestBlocking', 'webRequestFilterResponse',
+    'webRequestFilterResponse.serviceWorkerScript']
 };
 
 function manifest(target) {
@@ -107,7 +109,7 @@ function manifest(target) {
       gecko_android: { strict_min_version: '142.0' }
     };
     // Firefox'ta arka plan service worker değil, olay betiği
-    base.background = { scripts: ['background/index.js'] };
+    base.background = { scripts: ['core/engine.js', 'content/injected.js', 'background/index.js'] };
     return base;
   }
 

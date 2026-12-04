@@ -315,5 +315,13 @@
   "profDrivingDesc": "开车。速度快，在红灯处等待。",
   "profTrainDesc": "像火车。非常快，在车站停靠。",
   "profFlightDesc": "像飞机。最快，在空中从不停。",
-  "profStationaryDesc": "原地不动。完全不移动。"
+  "profStationaryDesc": "原地不动。完全不移动。",
+  "brokenHere": "网站出问题了？",
+  "brokenHint": "仅在本网站关闭部分功能。标签页会重新加载。关闭后，网站可能读到更多真实数据。",
+  "fixWorkers": "Web Worker 保护",
+  "fixFrames": "框架保护",
+  "fixIp": "IP 查询应答",
+  "fixIntl": "伪装格式（数字、日期）",
+  "diagCopy": "复制诊断信息",
+  "diagCopied": "已复制"
 }

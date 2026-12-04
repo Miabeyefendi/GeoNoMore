@@ -46,6 +46,7 @@ var GNM_DEFAULTS = {
   siteMode: 'all',        // all | only | except
   siteList: [],           // siteMode için desenler
   pausedSites: [],        // popup'tan "bu sitede durdur"; kip ne olursa olsun
+  siteFixes: {},          // popup'tan "site bozuldu mu": { 'x.com': ['workers'] }
   challengeReal: true,    // Cloudflare kontrol kutusu gercek degerleri gorsun
   siteProfiles: [],       // [{ pattern, lat, lon, privacy, exact, timeZone, locale }]
 

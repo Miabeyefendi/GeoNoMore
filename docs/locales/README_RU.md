@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Файлы, прикреплённые к каждому релизу, собраны из этого репозитория командой `node src/tools/build.js`, обычный JavaScript без минификации:
 
-| Файл | Что это | SHA-256 (5.2.1) |
+| Файл | Что это | SHA-256 (5.3.0) |
 |---|---|---|
-| `geonomore-chromium-5.2.1.zip` | Пакет для Chrome, Edge, Brave и Opera | `3be48c797b1554dfc52017c9814572ec0738d991e63870e686128a9991fae10e` |
-| `geonomore-firefox-5.2.1.zip` | Пакет для Firefox и Firefox для Android | `d3e7e7ccb740b86bb8d2f60ed24aee8051b0e3865c927d1a6ddacfb7ea5729df` |
-| `geonomore-5.2.1-source.zip` | Пакет исходников для проверки в магазине, см. [BUILD.md](../../docs/guides/BUILD.md) | `fca4f9c0e34f715895e4cf7e8a4b0b9567f5a46716268652a030872d396a3dec` |
+| `geonomore-chromium-5.3.0.zip` | Пакет для Chrome, Edge, Brave и Opera | `034f476dd55000fd7373c56094b3ad98ceec8275c86a0bd963f4a52df310c7f9` |
+| `geonomore-firefox-5.3.0.zip` | Пакет для Firefox и Firefox для Android | `3ed6d1a0017b6569119aa4999e4e85eeb7282b1775ea2448dbbf3f52ef84384a` |
+| `geonomore-5.3.0-source.zip` | Пакет исходников для проверки в магазине, см. [BUILD.md](../../docs/guides/BUILD.md) | `407e6f3d7d0c8037886157cb027c5d3007c82810780fbcea35c13396475a267e` |
 
 </details>
 
@@ -146,7 +146,7 @@ node src/tools/build.js
 
 ## 🧭 Планы
 
-- [ ] Защищать и shared workers
+- [x] Защита shared workers и service workers в Firefox (5.3.0)
 - [ ] Выбирать язык интерфейса по браузеру при первой установке
 - [ ] Проверить на устройствах с Firefox для Android
 - [x] Аудит утечек в настоящих Chrome и Firefox (5.1.0)

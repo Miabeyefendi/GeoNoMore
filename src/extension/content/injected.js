@@ -13,6 +13,10 @@
 function gnmInjected(makeEngine, tokenArg) {
   'use strict';
 
+  // Arka plan (Firefox, ag yanitindaki worker betikleri) yalniz yama metnini
+  // uretmek istiyor: pencere kurulumu yapilmadan
+  if (tokenArg === 'worker-head') return gnmWorkerHead;
+
   var E = makeEngine();
 
   // Bu pencerenin SITE adresi. about:blank ve srcdoc cercevelerinde
@@ -187,6 +191,7 @@ function gnmInjected(makeEngine, tokenArg) {
     ['PerformanceNavigationTiming.prototype', ['toJSON']],
     ['Worklet.prototype', ['addModule']],
     ['XSLTProcessor.prototype', ['importStylesheet']],
+    ['URL', ['createObjectURL', 'revokeObjectURL']],
     ['HTMLInputElement.prototype', ['validationMessage']],
     ['HTMLTextAreaElement.prototype', ['validationMessage']],
     ['HTMLSelectElement.prototype', ['validationMessage']],
@@ -313,7 +318,8 @@ function gnmInjected(makeEngine, tokenArg) {
         if (/^[A-Za-z0-9_+\-\/]{1,64}$/.test(bp[0] || '') || /^[A-Za-z0-9\-]{2,35}$/.test(bp[1] || '')) {
           boot = {
             tz: /^[A-Za-z0-9_+\-\/]{1,64}$/.test(bp[0] || '') ? bp[0] : null,
-            locale: /^[A-Za-z0-9\-]{2,35}$/.test(bp[1] || '') ? bp[1] : null
+            locale: /^[A-Za-z0-9\-]{2,35}$/.test(bp[1] || '') ? bp[1] : null,
+            noWorkers: bp[2] === 'nw'   // worker yamasi kapali
           };
         }
         break;
@@ -392,6 +398,13 @@ function gnmInjected(makeEngine, tokenArg) {
 
     cfg = d.cfg || null;
     gotConfig = true;
+    // Service worker'in yonettigi sayfada worker yaniti aga hic cikmayabilir,
+    // arka plan goremez: sayfa tarafi yamasina don
+    if (cfg && cfg.netWorkers) {
+      try {
+        if (navigator.serviceWorker && navigator.serviceWorker.controller) cfg.netWorkers = false;
+      } catch (e) { /* yoksay */ }
+    }
 
     // Konumda mesaja doğrudan uyuyoruz: sayfa "kapalıyım" diye taklit etse bile
     // köprü kararı yeniden veriyor, taklitten bir şey kazanamıyor.
@@ -1438,8 +1451,13 @@ function gnmInjected(makeEngine, tokenArg) {
   //
   // Ne zaman YAPMIYORUZ, gercek yapiciya birakiyoruz:
   //   - ayar kapali, uzanti kapali ya da sahte dilim/dil yok
-  //   - sayfanin CSP'si blob: worker'a izin vermiyor (deneme worker'i ile
-  //     olculuyor; sonuc gelene kadar da yapmiyoruz, kirmaktansa sizdir)
+  //   - http adresli worker ve sayfanin CSP'si blob: worker'a izin vermiyor
+  //     (deneme worker'i ile olculuyor; sonuc gelene kadar da yapmiyoruz,
+  //     kirmaktansa sizdir). Sayfanin kendi klasik blob: worker'i deneme
+  //     beklemiyor: Blob'un basina yama eklenip yine blob kuruluyor, CSP
+  //     acisindan sayfanin yaptigiyla ayni.
+  //   - Firefox'ta http adresli worker betigini arka plan ag yanitinda
+  //     yamaliyor (cfg.netWorkers), burada dokunulmuyor ve deneme yapilmiyor
   //   - baska kaynakli adres (gercek yapici zaten reddediyor)
   // data: worker yine data: olarak kuruluyor (blob'a cevirmek ona sayfanin
   // kaynagini verirdi), yama metnin basina ekleniyor. Worker'in kendi actigi
@@ -1454,19 +1472,57 @@ function gnmInjected(makeEngine, tokenArg) {
   var blobWorkers = null;  // null: denenmedi, true/false: CSP sonucu
   var probing = false;
 
-  function blobUrl(src) {
-    return RealURL.createObjectURL(new RealBlob([src], { type: 'text/javascript' }));
+  var origCreateURL = RealURL && RealURL.createObjectURL;
+  var origRevokeURL = RealURL && RealURL.revokeObjectURL;
+
+  // Sayfanin urettigi blob: adreslerinin Blob'u. Yama basina eklenirken metni
+  // eszamanli okumaya (XHR, connect-src'ye tabi) gerek kalmiyor.
+  var madeBlobs = new Map();
+  function trackBlobUrls(win) {
+    var U = win.URL, B = win.Blob;
+    if (!U || !B || typeof U.createObjectURL !== 'function') return;
+    var create = U.createObjectURL, revoke = U.revokeObjectURL;
+    U.createObjectURL = function createObjectURL(obj) {
+      var u = create.apply(this, arguments);
+      if (obj instanceof B) madeBlobs.set(u, obj);
+      return u;
+    };
+    U.revokeObjectURL = function revokeObjectURL(u) {
+      madeBlobs.delete(String(u));
+      return revoke.apply(this, arguments);
+    };
+  }
+
+  function blobUrl(src, tail) {
+    var parts = tail ? [src, tail] : [src];
+    return origCreateURL.call(RealURL, new RealBlob(parts, { type: 'text/javascript' }));
   }
   function forget(u) {
-    setTimeout(function () { try { RealURL.revokeObjectURL(u); } catch (e) { /* yoksay */ } }, 30000);
+    setTimeout(function () { try { origRevokeURL.call(RealURL, u); } catch (e) { /* yoksay */ } }, 30000);
   }
 
+  // Ayar gelmeden acilan worker icin acilis degeri (Server-Timing) yetiyor
   function workerWanted() {
-    return !!(cfg && cfg.workerPatch !== false && stickyActive && (activeTz() || activeLocale()));
+    if (!cfg) return !!(boot && !boot.noWorkers && (boot.tz || boot.locale));
+    return !!(cfg.workerPatch !== false && stickyActive && (activeTz() || activeLocale()));
   }
+
+  // Kati CSP'li sayfada deneme worker'i, sayfanin kendisinde olmayan bir ihlal
+  // olayi uretiyordu ve uzantiyi ele veriyordu. Dinleyicimiz sayfaninkilerden
+  // once kurulu: yalniz deneme surerken gelen TEK blob worker ihlali yutuluyor.
+  // Sinir: ReportingObserver ve report-uri raporu yine goruyor.
+  var probeNoise = false;
+  try {
+    addL.call(window, 'securitypolicyviolation', function (e) {
+      if (!probeNoise || e.blockedURI !== 'blob' ||
+        !/^(worker|child|script)-src/.test(e.effectiveDirective)) return;
+      probeNoise = false;
+      e.stopImmediatePropagation();
+    }, true);
+  } catch (e) { /* yoksay */ }
 
   function probeWorkers() {
-    if (blobWorkers !== null || probing || !workerWanted()) return;
+    if (blobWorkers !== null || probing || !workerWanted() || !cfg || cfg.netWorkers) return;
     if (typeof OrigWorker !== 'function' || typeof RealBlob !== 'function' ||
       !RealURL || !RealURL.createObjectURL) return;
     probing = true;
@@ -1476,10 +1532,14 @@ function gnmInjected(makeEngine, tokenArg) {
       settled = true;
       blobWorkers = ok;
       try { if (w) w.terminate(); } catch (e) { /* yoksay */ }
-      try { if (u) RealURL.revokeObjectURL(u); } catch (e) { /* yoksay */ }
+      try { if (u) origRevokeURL.call(RealURL, u); } catch (e) { /* yoksay */ }
+      // Reddedilen denemenin ihlal olayi worker hatasindan sonra gelebilir
+      if (ok) probeNoise = false;
       LOG.add('patch', 'worker.probe', { origin: ORIGIN, ok: ok, why: why || null });
     };
     try {
+      probeNoise = true;
+      setTimeout(function () { probeNoise = false; }, 3000);
       u = blobUrl('postMessage(1)');
       w = new OrigWorker(u);
       w.onmessage = function () { done(true); };
@@ -1507,9 +1567,10 @@ function gnmInjected(makeEngine, tokenArg) {
     return {
       tz: activeTz(),
       locale: activeLocale(),
-      intl: cfg.localeIntl !== false,
-      deep: cfg.tzDeep !== false,
-      mask: cfg.maskNative !== false,
+      intl: !cfg || cfg.localeIntl !== false,
+      deep: !cfg || cfg.tzDeep !== false,
+      mask: !cfg || cfg.maskNative !== false,
+      net: !!(cfg && cfg.netWorkers),
       origin: ORIGIN
     };
   }
@@ -1523,7 +1584,8 @@ function gnmInjected(makeEngine, tokenArg) {
       blobs: blobWorkers === true,   // sayfanin CSP'si blob worker'a izin veriyor mu
       make: blobUrl,
       forget: forget,
-      read: readSync
+      read: readSync,
+      blobOf: function (u) { return madeBlobs.get(u) || null; }
     }, href, !!(options && options.type === 'module'), workerSettings());
   }
 
@@ -1611,6 +1673,11 @@ function gnmInjected(makeEngine, tokenArg) {
       var p = workletReady.get(worklet);
       if (!p) {
         var u = blobUrl(gnmWorkerHead(workerSettings()));
+        // Deneme yapilmayan yolda (cfg.netWorkers) CSP reddi de iz birakmasin
+        if (blobWorkers === null) {
+          probeNoise = true;
+          setTimeout(function () { probeNoise = false; }, 3000);
+        }
         var done = function () { forget(u); };
         p = orig.call(worklet, u).then(done, done);
         workletReady.set(worklet, p);
@@ -1648,7 +1715,7 @@ function gnmInjected(makeEngine, tokenArg) {
           });
           return w;
         } catch (e) {
-          try { RealURL.revokeObjectURL(src); } catch (e2) { /* yoksay */ }
+          try { origRevokeURL.call(RealURL, src); } catch (e2) { /* yoksay */ }
           LOG.add('patch', 'worker.error', { message: String(e && e.message || e) });
         }
       }
@@ -1659,6 +1726,7 @@ function gnmInjected(makeEngine, tokenArg) {
   }
 
   try {
+    trackBlobUrls(window);
     wrapWorker(window);
     wrapShared(window);
     patchWorklet(window);
@@ -2182,6 +2250,7 @@ function gnmInjected(makeEngine, tokenArg) {
       // fonksiyonunu kopyalamak olmaz: donen nesne baska dunyanin olur,
       // instanceof tutmaz. Cercevenin kendi aslini sariyoruz.
       gnmPatchTemporal(win.Temporal, activeTz, deepTz, localeArg, pretendNative);
+      trackBlobUrls(win);
       wrapWorker(win);
       wrapShared(win);
       patchWorklet(win);
@@ -2338,7 +2407,8 @@ function gnmInjected(makeEngine, tokenArg) {
 
   // Worker'a verilecek yeni adres: once yama, sonra asil betik. Sayfa ve worker
   // (ic ice worker) ayni yolu kullaniyor. Sarilamiyorsa null.
-  // io: { origin, blobs, make(metin) -> blob adresi, forget(adres), read(adres) }
+  // io: { origin, blobs, make(metin, devam?) -> blob adresi, forget(adres),
+  //       read(adres), blobOf?(adres) -> sayfanin urettigi Blob }
   function gnmWorkerSource(io, href, module, o) {
     var scheme = href.slice(0, href.indexOf(':'));
     var head = function (h) { return gnmWorkerHead(Object.assign({}, o, { href: h })); };
@@ -2366,10 +2436,17 @@ function gnmInjected(makeEngine, tokenArg) {
       return asData('import ' + JSON.stringify(asData(head(null))) + ';\n' + text);
     }
 
-    if (!io.blobs) return null;
+    // Sayfanin kendi urettigi blob worker: metni okumadan basina yama eklenip
+    // yine blob kuruluyor, deneme sonucu beklenmiyor. Modulde CSP blob'a izin
+    // veriyorsa asagidaki iki parcali yol daha iyi (import'lar yamadan sonra).
+    if (scheme === 'blob') {
+      var made = io.blobOf ? io.blobOf(href) : null;
+      if (made && !(module && io.blobs)) return io.make(head(href), made);
+    }
 
     if (scheme === 'http' || scheme === 'https') {
-      if (new URL(href).origin !== io.origin) return null;
+      // o.net: bu adresleri arka plan ag yanitinda yamaliyor (Firefox)
+      if (o.net || !io.blobs || new URL(href).origin !== io.origin) return null;
       if (!module) return io.make(head(href) + 'importScripts(' + JSON.stringify(href) + ');\n');
       // import'lar sirayla degerlendiriliyor: once yama modulu, sonra asil betik.
       // Tek blob'a koymak olmazdi, import govdeden ONCE calisir.
@@ -2378,7 +2455,7 @@ function gnmInjected(makeEngine, tokenArg) {
       return io.make('import ' + JSON.stringify(hu) + ';\nimport ' + JSON.stringify(href) + ';\n');
     }
 
-    if (scheme === 'blob') {
+    if (scheme === 'blob' && io.blobs) {
       var body = io.read(href);
       if (body === null) return null;
       if (!module) return io.make(head(href) + body);
@@ -2577,6 +2654,14 @@ function gnmInjected(makeEngine, tokenArg) {
     // AudioWorklet kapsaminda `self` yok
     var G = typeof self !== 'undefined' ? self : globalThis;
     var RD = Date, DP = Date.prototype, ODTF = Intl.DateTimeFormat;
+    // Ag yamasi modul worker'in import ettigi dosyalara da giriyor, ayni
+    // kapsam ikinci kez yamalanmasin. Sayfanin gorebilecegi isaret birakmadan:
+    // istenen degerler zaten gorunuyorsa yapilacak is yok.
+    if (o.net) {
+      var now = new ODTF().resolvedOptions();
+      if ((!o.tz || now.timeZone === o.tz) && (!o.locale ||
+        (G.navigator && G.navigator.language === o.locale && (!o.intl || now.locale === o.locale)))) return;
+    }
     var faked = new WeakMap();
     var mark = function (fn, name) { if (typeof fn === 'function') faked.set(fn, name); return fn; };
     var named = function (fn, name) {
@@ -2630,6 +2715,18 @@ function gnmInjected(makeEngine, tokenArg) {
       };
       adopt(NW, OW);
       G.Worker = mark(NW, 'Worker');
+    }
+
+    // Service worker (yalniz Firefox ag yamasi): sitenin fetch isleyicisi worker
+    // betigini onbellekten verirse arka plan yaniti goremiyor. Bu istekler aga
+    // birakiliyor; cevrimdisiyken siteninki calisiyor.
+    if (o.sw) {
+      try {
+        G.addEventListener('fetch', function (e) {
+          var d = e.request && e.request.destination;
+          if ((d === 'worker' || d === 'sharedworker') && G.navigator.onLine) e.stopImmediatePropagation();
+        }, true);
+      } catch (e) { /* yoksay */ }
     }
 
     // Blob adresinde calisiyoruz. Goreli adresler blob'a gore cozulup

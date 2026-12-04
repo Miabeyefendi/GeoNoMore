@@ -1,6 +1,6 @@
 # GeoNoMore privacy policy
 
-Last updated: 20 November 2026
+Last updated: 4 December 2026
 
 GeoNoMore is a browser extension that reports a location you choose to websites instead of your real one.
 
@@ -13,7 +13,7 @@ Nothing. There is no account, no sign up, no analytics, no telemetry, no crash r
 The extension keeps the following in your browser local storage, on your own machine:
 
 - Your settings: the chosen place, coordinates, privacy zone, time zone, language and the toggles
-- Your presets, your per site rules and your schedule
+- Your presets, your per site rules, the parts you switched off for single sites, and your schedule
 - The event log. On pages where the extension is switched on it records the site address (without the path) and the fake location handed to it; for your own changes it records which settings changed, plus the chosen time zone and language. Nothing is recorded on sites where it is off or excluded, or in private windows. Reset clears it
 - Movement history, which is off by default and only records while you switch it on
 
@@ -36,6 +36,7 @@ A setting that is on by default lets the Cloudflare verification box (challenges
 - `storage`: to keep the settings above on your device
 - `privacy`: while the extension runs, to switch on the browser setting that stops a page from reading your local IP over WebRTC, and to switch off DNS pre-resolving and link click pings. In Chrome it also switches off the Privacy Sandbox ad features; in Firefox, if you choose, it turns on tracking protection in every window. All are restored when it stops
 - `declarativeNetRequestWithHostAccess`: to set the Accept-Language header so it matches your chosen country, to send the Global Privacy Control signal, to remove tracking tags such as utm_* and fbclid from page addresses, and to attach your chosen time zone and language to each page as it arrives, so they apply before the page's own scripts run. That last value is added by your browser to the page it receives and is never sent to any website. These rules run in your browser; nothing is sent to us
+- `webRequest`, `webRequestBlocking` and `webRequestFilterResponse` (Firefox only): when your browser loads a worker script, including a service worker, to put the time zone and language patch in front of it. Only those scripts are touched, on your own machine; nothing is stored or sent
 - access to websites: Both content scripts load on every page, because the location a site sees can only be changed inside that page. You decide in the Sites tab where the fake values apply; where the extension is off or the site is excluded, the page gets your real values and nothing about your chosen location is handed to it.
 
 ## What the extension cannot do

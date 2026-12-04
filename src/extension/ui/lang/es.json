@@ -315,5 +315,13 @@
   "profDrivingDesc": "Conduce. Rapido, espera en los semaforos.",
   "profTrainDesc": "Como un tren. Muy rapido, para en las estaciones.",
   "profFlightDesc": "Como un avion. El mas rapido, no para en el aire.",
-  "profStationaryDesc": "Se queda quieto. No se mueve."
+  "profStationaryDesc": "Se queda quieto. No se mueve.",
+  "brokenHere": "¿El sitio falla?",
+  "brokenHint": "Desactiva partes solo en este sitio. La pestaña se recarga. Con una parte apagada el sitio puede leer más datos reales.",
+  "fixWorkers": "Protección en web workers",
+  "fixFrames": "Protección en marcos",
+  "fixIp": "Respuestas de consultas IP",
+  "fixIntl": "Formatos falsos (números, fechas)",
+  "diagCopy": "Copiar diagnóstico",
+  "diagCopied": "Copiado"
 }

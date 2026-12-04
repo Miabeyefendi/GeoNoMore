@@ -18,6 +18,7 @@ var GNM_GPC_RULE_ID = 3;
 // (gercek tarayicida 9'a kadar sigdi, pay birakildi). 4..7 bu kurallara ayrik.
 var GNM_BOOT_RULE_ID = 8;   // Server-Timing acilis degeri, bkz. gnmBootRule
 var GNM_LANG_SUB_RULE_ID = 9;   // dil basligi, alt istekler (site kipine gore ayri)
+var GNM_BOOT_NW_RULE_ID = 10;   // acilis degeri, worker yamasi kapatilan siteler
 var GNM_STRIP_RULE_ID = 4;
 var GNM_STRIP_CHUNK = 7;
 var GNM_STRIP_RULE_MAX = 4;
@@ -460,16 +461,47 @@ function gnmBootRule(cfg, now) {
       type: 'modifyHeaders',
       // append: sitenin kendi Server-Timing kayitlari silinmesin
       responseHeaders: [{ header: 'Server-Timing', operation: 'append',
-        value: 'gnm;desc="' + tz + '|' + locale + '"' }]
+        value: 'gnm;desc="' + tz + '|' + locale + (cfg.workerPatch === false ? '|nw' : '') + '"' }]
     },
     condition: condition
   };
 }
 
+// Popup'tan worker yamasi kapatilan siteler: ayni acilis degeri, 'nw' isaretli
+// ikinci bir kuralla (yoksa ilk anin worker'i yine yamalanirdi)
+function gnmSplitBootRule(rule, cfg) {
+  var fixes = cfg.siteFixes || {};
+  var hosts = cfg.workerPatch === false ? [] : Object.keys(fixes).filter(function (p) {
+    return (fixes[p] || []).indexOf('workers') >= 0;
+  }).map(gnmDomain).filter(Boolean);
+  if (!hosts.length) return [rule];
+  var cond = rule.condition;
+  var main = Object.assign({}, cond, {
+    excludedRequestDomains: (cond.excludedRequestDomains || []).concat(hosts)
+  });
+  var mine = cond.requestDomains ? hosts.filter(function (h) {
+    return cond.requestDomains.some(function (d) { return h === d || h.endsWith('.' + d); });
+  }) : hosts;
+  var rules = [Object.assign({}, rule, { condition: main })];
+  if (mine.length) {
+    var header = rule.action.responseHeaders[0];
+    rules.push({
+      id: GNM_BOOT_NW_RULE_ID,
+      priority: 1,
+      action: {
+        type: 'modifyHeaders',
+        responseHeaders: [Object.assign({}, header, { value: header.value.replace(/"$/, '|nw"') })]
+      },
+      condition: Object.assign({}, cond, { requestDomains: mine })
+    });
+  }
+  return rules;
+}
+
 function gnmSyncBoot(cfg) {
   if (!chrome.declarativeNetRequest || !chrome.declarativeNetRequest.updateDynamicRules) return;
   var rule = gnmBootRule(cfg, Date.now());
-  gnmUpdateRules([GNM_BOOT_RULE_ID], rule ? [rule] : [], 'boot');
+  gnmUpdateRules([GNM_BOOT_RULE_ID, GNM_BOOT_NW_RULE_ID], rule ? gnmSplitBootRule(rule, cfg) : [], 'boot');
 }
 
 function gnmSyncTracking(cfg) {
@@ -510,6 +542,98 @@ function gnmSyncTracking(cfg) {
     });
   }
   gnmUpdateRules(gnmStripRuleIds(), strip, 'strip');
+}
+
+// --- worker betikleri (ag yaniti) -----------------------------------------
+// Service worker ve http adresli SharedWorker sayfa tarafindan sarilamiyor:
+// gercek saat dilimini ve dili okuyorlardi. Firefox'ta yanit govdesi
+// degistirilebiliyor, yama betigin basina yaziliyor. Chromium'da bu API yok,
+// orada bilinen sinir. Teknik NoScript Commons Library'de de kullaniliyor.
+var GNM_WORKER_DEST = { worker: 1, sharedworker: 1, serviceworker: 1 };
+
+// Eklenecek yama metni, gerekmiyorsa bos
+function gnmWorkerPatchText(cfg, url, dest, now) {
+  var E = globalThis.__gnmEngine;
+  if (!cfg || !E) return '';
+  var origin = new URL(url).origin;
+  cfg = E.applyFixes(cfg, origin);
+  if (cfg.workerPatch === false) return '';
+  if (!E.activeFor(cfg, origin)) return '';
+  var p = E.resolve(cfg, now, origin);
+  var tz = p.timeZone || null;
+  var locale = cfg.localeMode !== 'real' && cfg.localeSpoof !== false && p.locale || null;
+  if (!tz && !locale) return '';
+  var o = {
+    tz: tz,
+    locale: locale,
+    intl: cfg.localeIntl !== false,
+    deep: cfg.tzDeep !== false,
+    mask: cfg.maskNative !== false,
+    net: true,
+    sw: dest === 'serviceworker',
+    origin: origin
+  };
+  // Worker icindeki hata yigini fonksiyon adlarini yaziyor
+  return gnmInjected(null, 'worker-head')(o).replace(/\bgnm(?=[A-Z])/g, '_');
+}
+
+// Betik "use strict" ile basliyorsa yama one gecince yonerge sayilmaz
+function gnmIsStrict(text) {
+  return /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*(['"])use strict\1/.test(text.replace(/^﻿/, ''));
+}
+
+function gnmFilterWorker(requestId, req) {
+  var filter = chrome.webRequest.filterResponseData(requestId);
+  var chunks = [];
+  filter.ondata = function (e) { chunks.push(e.data); };
+  filter.onstop = function () {
+    var finish = function (cfg) {
+      try {
+        var head = gnmWorkerPatchText(cfg, req.url, req.dest, Date.now());
+        if (head) {
+          var first = chunks.length ? new TextDecoder().decode(chunks[0].slice(0, 4096)) : '';
+          filter.write(new TextEncoder().encode((gnmIsStrict(first) ? '"use strict";\n' : '') + head));
+        }
+      } catch (e) {
+        gnmLog('worker.net.error', { message: String(e && e.message || e) });
+      }
+      // Ne olursa olsun asil betik oldugu gibi gidiyor
+      chunks.forEach(function (c) { filter.write(c); });
+      filter.close();
+    };
+    chrome.storage.local.get('config', function (r) {
+      gnmSwallow();
+      finish((r && r.config) || null);
+    });
+  };
+}
+
+var gnmWorkerRequests = new Map();
+
+function gnmOnWorkerRequest(d) {
+  var dest = '';
+  (d.requestHeaders || []).forEach(function (h) {
+    if (h.name.toLowerCase() === 'sec-fetch-dest') dest = String(h.value).toLowerCase();
+  });
+  if (!GNM_WORKER_DEST[dest]) return;
+  var req = gnmWorkerRequests.get(d.requestId);
+  if (req) { req.url = d.url; return; }   // yonlendirme: filtre zaten bagli
+  req = { url: d.url, dest: dest };
+  try {
+    gnmFilterWorker(d.requestId, req);
+    gnmWorkerRequests.set(d.requestId, req);
+  } catch (e) {
+    gnmLog('worker.net.error', { message: String(e && e.message || e) });
+  }
+}
+
+if (chrome.webRequest && chrome.webRequest.filterResponseData) {
+  var gnmWorkerFilter = { urls: ['<all_urls>'], types: ['script', 'other'] };
+  chrome.webRequest.onBeforeSendHeaders.addListener(gnmOnWorkerRequest, gnmWorkerFilter,
+    ['blocking', 'requestHeaders']);
+  var gnmWorkerDone = function (d) { gnmWorkerRequests.delete(d.requestId); };
+  chrome.webRequest.onCompleted.addListener(gnmWorkerDone, gnmWorkerFilter);
+  chrome.webRequest.onErrorOccurred.addListener(gnmWorkerDone, gnmWorkerFilter);
 }
 
 // --- ortak ----------------------------------------------------------------

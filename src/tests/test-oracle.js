@@ -31,7 +31,9 @@ const WORLD = `
   globalThis.navigator = new Navigator();
   globalThis.document = { readyState: 'complete', addEventListener: function () {}, querySelectorAll: function () { return []; } };
   globalThis.__blobs = {}; globalThis.__blobN = 0;
-  globalThis.Blob = function Blob(parts) { this.src = parts.join(''); };
+  globalThis.Blob = function Blob(parts) {
+    this.src = parts.map(function (p) { return p instanceof Blob ? p.src : String(p); }).join('');
+  };
   globalThis.URL = (function (B) {
     function U(a, b) { return b === undefined ? new B(a) : new B(a, b); }
     U.createObjectURL = function (blob) { var id = 'blob:https://test.example/' + (++__blobN); __blobs[id] = blob.src; return id; };

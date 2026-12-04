@@ -67,6 +67,16 @@
       <span class="sitename" id="siteName"></span>
       <select id="override" class="ovr"></select>
       <button class="link" id="pause"></button>
+      <button class="link" id="brokenToggle" aria-expanded="false" aria-controls="broken" data-i18n="brokenHere"></button>
+    </section>
+
+    <section class="tile span-2 broken" id="broken" hidden>
+      <p class="hint" data-i18n="brokenHint"></p>
+      <label class="fix"><input type="checkbox" data-fix="workers"><span data-i18n="fixWorkers"></span></label>
+      <label class="fix"><input type="checkbox" data-fix="frames"><span data-i18n="fixFrames"></span></label>
+      <label class="fix"><input type="checkbox" data-fix="ip"><span data-i18n="fixIp"></span></label>
+      <label class="fix"><input type="checkbox" data-fix="intl"><span data-i18n="fixIntl"></span></label>
+      <button class="link" id="diag" data-i18n="diagCopy"></button>
     </section>
   </main>
 

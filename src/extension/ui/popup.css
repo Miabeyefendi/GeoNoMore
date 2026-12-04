@@ -691,6 +691,29 @@ select:focus-visible { border-color: var(--accentInk); }
   white-space: nowrap;
 }
 
+/* "Site bozuldu mu": alt satir ve altinda acilan kutu */
+.sitetile #brokenToggle { flex: 1 0 100%; text-align: right; font-size: var(--fs-xs); }
+.sitetile #brokenToggle.active { font-weight: 600; }
+.sitetile [hidden], .broken[hidden] { display: none; }
+.broken .hint { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); color: var(--dim); }
+.broken .fix {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--h-sm);
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  cursor: pointer;
+}
+.broken .fix input { flex: none; margin: 0; accent-color: var(--accent); }
+.broken .link { display: block; margin: var(--sp-2) 0 0 auto; font-size: var(--fs-xs); }
+html.is-mobile .broken .fix { min-height: 44px; font-size: 16px; }
+html.is-mobile .broken .fix input { min-height: 0; width: 20px; height: 20px; }
+
 .tile select.langsel { margin-top: 2px; font-size: var(--fs-xs); }
 /* Durdurma dugmesi kendi satirinda: yan yana olunca site adi "w..." kaliyordu */
 .sitetile #pause { flex: 1 0 100%; text-align: right; }

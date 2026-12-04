@@ -462,5 +462,72 @@ const events = () => plain(LOG).map(e => e.e);
     assert.ok(rulesNow().every(r => (r.condition.excludedRequestDomains || []).indexOf(CF) < 0), 'ayar kapaliyken muafiyet yok');
   }
 
-  console.log('background: 20 kontrol gecti');
+  // 21. Firefox: worker betigi yanitinin basina yama. Yalniz worker istekleri,
+  // yalniz uzantinin acik oldugu sitede; asil baytlar aynen arkadan gidiyor.
+  {
+    let listener = null, filter = null;
+    const fchrome = Object.assign({}, chrome, {
+      webRequest: {
+        filterResponseData: () => (filter = { out: [], write(b) { this.out.push(Buffer.from(b).toString('utf8')); }, close() { this.closed = true; } }),
+        onBeforeSendHeaders: { addListener: f => { listener = f; } },
+        onCompleted: { addListener: () => {} },
+        onErrorOccurred: { addListener: () => {} }
+      }
+    });
+    const f = vm.createContext({ chrome: fchrome, console, Promise, URL, TextEncoder, TextDecoder, Uint8Array });
+    ['core/engine.js', 'content/injected.js', 'background/index.js'].forEach(n =>
+      vm.runInContext(fs.readFileSync(path.join(SRC_ROOT, n), 'utf8'), f, { filename: n }));
+    let id = 0;
+    const serve = (config, dest, body) => {
+      CONFIG = config;
+      filter = null;
+      listener({ requestId: String(++id), url: 'https://a.test/w.js', requestHeaders: [{ name: 'Sec-Fetch-Dest', value: dest }] });
+      if (!filter) return null;
+      filter.ondata({ data: new TextEncoder().encode(body) });
+      filter.onstop();
+      assert.ok(filter.closed, 'filtre kapatilmali');
+      return filter.out.join('');
+    };
+    const c = cfg({ timeZone: 'Asia/Tokyo' });
+    const sw = serve(c, 'serviceworker', 'self.x = 1;');
+    assert.ok(sw.endsWith('self.x = 1;') && sw.includes('"tz":"Asia/Tokyo"') && sw.includes('"sw":true'), 'service worker yamali olmali');
+    assert.ok(!/\bgnm[A-Z]/.test(sw), 'yama metni uzanti adini tasimamali');
+    assert.ok(serve(c, 'sharedworker', '/* a */\n"use strict";\nx = 1;').startsWith('"use strict";\n'), 'katilik korunmali');
+    assert.strictEqual(serve(c, 'script', 'y'), null, 'worker olmayan istege dokunulmamali');
+    assert.strictEqual(serve(cfg({ enabled: false }), 'worker', 'y'), 'y', 'kapaliyken asil betik');
+    assert.strictEqual(serve(cfg({ timeZone: 'Asia/Tokyo', pausedSites: ['a.test'] }), 'worker', 'y'), 'y', 'durdurulan sitede asil betik');
+    assert.strictEqual(serve(cfg({ timeZone: 'Asia/Tokyo', workerPatch: false }), 'worker', 'y'), 'y', 'ayar kapaliyken asil betik');
+    // Uretilen metin gercekten bir worker dunyasinda calisiyor mu, ve site
+    // kendi fetch isleyicisiyle worker betigini onbellekten veremiyor mu
+    const w = vm.createContext({ console, URL, WeakMap, setTimeout });
+    vm.runInContext(`globalThis.self = globalThis; globalThis.navigator = { onLine: true };
+      globalThis.__l = []; globalThis.addEventListener = function (t, fn) { __l.push(fn); };`, w);
+    vm.runInContext(sw, w, { filename: 'sw.js' });
+    assert.strictEqual(vm.runInContext('new Date(Date.UTC(2026, 0, 15)).getTimezoneOffset()', w), -540);
+    assert.strictEqual(vm.runInContext(`var stopped = 0;
+      __l[0]({ request: { destination: 'worker' }, stopImmediatePropagation: function () { stopped++; } });
+      __l[0]({ request: { destination: 'image' }, stopImmediatePropagation: function () { stopped++; } });
+      stopped`, w), 1);
+  }
+
+  // 22. "Site bozuldu mu": worker yamasi kapatilan site acilis kuralinda 'nw'
+  // isaretli ayri kuralla; motorda yalniz o sitede katman kapali.
+  {
+    const E = require('../extension/core/engine.js');
+    const c = cfg({ timeZone: 'Asia/Tokyo', challengeReal: false, siteFixes: { 'x.com': ['workers', 'ip'] } });
+    sync(c);
+    const rules = plain(ruleCall(8).addRules);
+    assert.deepStrictEqual(rules.map(r => r.id), [8, 10]);
+    assert.ok(rules[0].condition.excludedRequestDomains.indexOf('x.com') >= 0);
+    assert.deepStrictEqual(rules[1].condition.requestDomains, ['x.com']);
+    assert.ok(/\|nw"$/.test(rules[1].action.responseHeaders[0].value));
+    sync(cfg({ timeZone: 'Asia/Tokyo', siteMode: 'only', siteList: ['a.com'], siteFixes: { 'x.com': ['workers'] } }));
+    assert.deepStrictEqual(plain(ruleCall(8).addRules).map(r => r.id), [8], 'listede olmayan siteye deger gitmemeli');
+    const here = E.applyFixes(c, 'https://www.x.com');
+    assert.strictEqual(here.workerPatch, false);
+    assert.strictEqual(here.ipGeo, false);
+    assert.strictEqual(E.applyFixes(c, 'https://y.com'), c, 'baska sitede ayar aynen');
+  }
+
+  console.log('background: 22 kontrol gecti');
 })().catch(e => { console.error(e.message); process.exit(1); });

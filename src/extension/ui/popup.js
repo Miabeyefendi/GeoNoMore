@@ -75,6 +75,71 @@
     return ov;
   }
 
+  // --- "site bozuldu mu" -----------------------------------------------------
+
+  function siteKey() { return host.replace(/^www\./, ''); }
+
+  function fixesHere() {
+    var all = cfg.siteFixes || {}, out = [];
+    Object.keys(all).forEach(function (p) {
+      if (E.matches(host, p)) out = out.concat(all[p] || []);
+    });
+    return out;
+  }
+
+  function renderBroken() {
+    var usable = !!host && !pausedHere();
+    $('brokenToggle').hidden = !usable;
+    if (!usable) $('broken').hidden = true;
+    var on = fixesHere();
+    $('brokenToggle').setAttribute('aria-expanded', String(!$('broken').hidden));
+    $('brokenToggle').classList.toggle('active', on.length > 0);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fix]'), function (box) {
+      box.checked = on.indexOf(box.getAttribute('data-fix')) >= 0;
+    });
+  }
+
+  function setFix(layer, off) {
+    var all = {}, list = fixesHere().filter(function (l) { return l !== layer; });
+    Object.keys(cfg.siteFixes || {}).forEach(function (p) {
+      if (!E.matches(host, p)) all[p] = cfg.siteFixes[p];
+    });
+    if (off) list.push(layer);
+    if (list.length) all[siteKey()] = list;
+    saveAndReload({ siteFixes: all });
+  }
+
+  // Hata bildirimi icin metin. Koordinat, kayitli yer, site adresi ve listeler
+  // KONMUYOR; hicbir yere gonderilmiyor, yalniz panoya.
+  var DIAG_SKIP = ['enabled', 'custom', 'tzAuto', 'localeAuto'];
+  function diagnostics() {
+    var ua = /(Firefox|Edg|OPR|Chrome)\/[\d.]+/.exec(navigator.userAgent);
+    var changed = Object.keys(GNM_DEFAULTS).filter(function (k) {
+      return typeof GNM_DEFAULTS[k] === 'boolean' && DIAG_SKIP.indexOf(k) < 0 &&
+        typeof cfg[k] === 'boolean' && cfg[k] !== GNM_DEFAULTS[k];
+    }).map(function (k) { return k + '=' + cfg[k]; });
+    return [
+      'GeoNoMore ' + chrome.runtime.getManifest().version,
+      'browser: ' + (ua ? ua[0] : gnmBrowser()),
+      'running: ' + !!cfg.enabled,
+      'sites: ' + (cfg.siteMode || 'all'),
+      'language mode: ' + (cfg.localeMode || 'real'),
+      'switched off on this site: ' + (fixesHere().join(', ') || 'nothing'),
+      'changed settings: ' + (changed.join(', ') || 'none')
+    ].join('\n');
+  }
+
+  // Saat dilimi sayfa omru boyunca sabit kaldigi icin sekme yenileniyor
+  function saveAndReload(patch) {
+    GNM_LOG.add('ui', 'popup.set', { keys: Object.keys(patch) });
+    gnmSet(patch, function (updated) {
+      cfg = updated;
+      render();
+      GNM_LOG.flush();
+      if (tabId !== null && chrome.tabs && chrome.tabs.reload) chrome.tabs.reload(tabId);
+    });
+  }
+
   function renderOverride() {
     var ov = activeOverride();
     var items = [];
@@ -151,6 +216,7 @@
     $('idTile').classList.toggle('off', !cfg.enabled);
 
     renderOverride();
+    renderBroken();
   }
 
   function save(patch) {
@@ -198,12 +264,23 @@
       var list = (cfg.pausedSites || []).slice();
       if (pausedHere()) list = list.filter(function (p) { return !E.matches(host, p); });
       else list.push(host.replace(/^www\./, ''));
-      GNM_LOG.add('ui', 'popup.set', { keys: ['pausedSites'] });
-      gnmSet({ pausedSites: list }, function (updated) {
-        cfg = updated;
-        render();
-        GNM_LOG.flush();
-        if (tabId !== null && chrome.tabs && chrome.tabs.reload) chrome.tabs.reload(tabId);
+      saveAndReload({ pausedSites: list });
+    });
+
+    $('brokenToggle').addEventListener('click', function () {
+      $('broken').hidden = !$('broken').hidden;
+      renderBroken();
+      // Popup 600 px'te kaydiriliyor, acilan kutu gorunsun
+      if (!$('broken').hidden) $('broken').scrollIntoView({ block: 'nearest' });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-fix]'), function (box) {
+      box.addEventListener('change', function () { setFix(this.getAttribute('data-fix'), this.checked); });
+    });
+
+    $('diag').addEventListener('click', function () {
+      navigator.clipboard.writeText(diagnostics()).then(function () {
+        $('diag').textContent = T('diagCopied');
       });
     });
 

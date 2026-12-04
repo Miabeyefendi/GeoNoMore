@@ -251,7 +251,7 @@ function judge(R) {
   const known = (name, ok, got) => rows.push((ok ? 'OK    ' : 'KNOWN ') + name.padEnd(16) + JSON.stringify(got));
   known('serviceWorker', R.serviceWorker === WANT.tz, R.serviceWorker);
   known('svgSwitch', R.svgSwitch === 'ja', R.svgSwitch);
-  known('cspViolation', Array.isArray(R.csp) && !R.csp.length, R.csp);
+  rows.push((Array.isArray(R.csp) && !R.csp.length ? 'OK    ' : 'LEAK  ') + 'cspViolation'.padEnd(16) + JSON.stringify(R.csp));
   return rows;
 }
 

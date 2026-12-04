@@ -315,5 +315,13 @@
   "profDrivingDesc": "Araba sürer. Hızlı gider, ışıklarda bekler.",
   "profTrainDesc": "Tren gibi. Çok hızlı, istasyonlarda durur.",
   "profFlightDesc": "Uçak gibi. En hızlı, havada hiç durmaz.",
-  "profStationaryDesc": "Yerinde durur. Hiç hareket etmez."
+  "profStationaryDesc": "Yerinde durur. Hiç hareket etmez.",
+  "brokenHere": "Site bozuldu mu?",
+  "brokenHint": "Parçaları yalnız bu sitede kapat. Sekme yenilenir. Kapalı parça olunca site gerçek verinden fazlasını okuyabilir.",
+  "fixWorkers": "Web worker koruması",
+  "fixFrames": "Çerçeve koruması",
+  "fixIp": "IP sorgusu cevapları",
+  "fixIntl": "Sahte biçimler (sayı, tarih)",
+  "diagCopy": "Tanı bilgisini kopyala",
+  "diagCopied": "Kopyalandı"
 }

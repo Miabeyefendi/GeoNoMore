@@ -89,7 +89,7 @@ sourceURL line, so page error stacks carry neither the add-on name nor its addre
 Both source files are also in the package. To reproduce the submitted zip from the attached source package:
 install Node.js 18 or newer, then from the package root run
   node src/tools/build.js firefox
-The output releases/extensions/geonomore-firefox-5.2.1.zip is byte identical to the
+The output releases/extensions/geonomore-firefox-5.3.0.zip is byte identical to the
 submitted file. Nothing is downloaded during the build. Full steps: docs/guides/BUILD.md.
 
 WHY THE PAGE PATCH RUNS IN THE PAGE
@@ -115,6 +115,22 @@ tiles from the selected tile server when the settings page shows the map, the ad
 search to OpenStreetMap Nominatim when the user presses Search, and the IP check
 (geojs.io, then ipwho.is or freeipapi.com) when the user presses Check. The IP address
 is not stored or logged. No server of ours, no account, no telemetry.
+
+WHAT CHANGED IN 5.3.0
+New permissions, Firefox only: webRequest, webRequestBlocking, webRequestFilterResponse
+and webRequestFilterResponse.serviceWorkerScript. Service workers and shared workers
+loaded from a URL cannot be reached from the page, so they read the real time zone and
+language. background/index.js (gnmOnWorkerRequest, gnmFilterWorker) acts only on requests
+whose Sec-Fetch-Dest is worker, sharedworker or serviceworker: it writes the same patch
+the page uses for its own workers in front of the response and passes the original bytes
+on unchanged. The patch is built from the functions in content/injected.js, no remote
+code is involved. Where the extension is off or the site is excluded, the response is
+passed through untouched. In a service worker the patch also keeps the site's fetch
+handler from answering requests for worker scripts while online. For this the background
+loads core/engine.js and content/injected.js before background/index.js.
+Also: workers a page builds from its own blob in the first moment are patched, the
+content security policy probe no longer fires a visible violation event, and the popup
+has per site switches and a copy diagnostics button (clipboard only, nothing is sent).
 
 WHAT CHANGED IN 5.2.1
 Privacy fixes. A Document Picture-in-Picture window is patched before the page gets it.
@@ -150,7 +166,9 @@ PERMISSIONS
 storage: settings on the device. privacy: WebRTC IP handling, and turning off DNS
 pre-resolving and link click pings while the extension runs; tracking protection in
 every window only if the user opts in. All are cleared when it stops.
-declarativeNetRequestWithHostAccess: the headers above. Host access: the location can
+declarativeNetRequestWithHostAccess: the headers above. webRequest, webRequestBlocking,
+webRequestFilterResponse (and serviceWorkerScript): put the patch in front of worker
+scripts, see 5.3.0 above. Host access: the location can
 only be changed inside the page that asks for it, so the scripts load on every page;
 the user chooses in the Sites tab where the fake values apply.
 
