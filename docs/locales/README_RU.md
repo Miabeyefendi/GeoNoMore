@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Файлы, прикреплённые к каждому релизу, собраны из этого репозитория командой `node src/tools/build.js`, обычный JavaScript без минификации:
 
-| Файл | Что это | SHA-256 (5.3.1) |
+| Файл | Что это | SHA-256 (5.3.2) |
 |---|---|---|
-| `geonomore-chromium-5.3.1.zip` | Пакет для Chrome, Edge, Brave и Opera | `2114ec1ba4dd3f0fad2d37c11304da6988b7b0edfe52985a8609baa2e5a8c5d8` |
-| `geonomore-firefox-5.3.1.zip` | Пакет для Firefox и Firefox для Android | `9c654d126af964543552042a6b8d5ccfd7ff15689a9feeff8c5bab7f46614447` |
-| `geonomore-5.3.1-source.zip` | Пакет исходников для проверки в магазине, см. [BUILD.md](../../docs/guides/BUILD.md) | `473e874138c8110e9aa9a292bad4fcdd40920406438e39bd6607fb2aa963c6e1` |
+| `geonomore-chromium-5.3.2.zip` | Пакет для Chrome, Edge, Brave и Opera | `95a0be6dffe5681ba949973bb7e22195f1989de79a090b79078dd481ac388498` |
+| `geonomore-firefox-5.3.2.zip` | Пакет для Firefox и Firefox для Android | `9b140e6aa095a846d8933c23c8cf21040ce04ac36ffadb0ed551e40c0bcdadae` |
+| `geonomore-5.3.2-source.zip` | Пакет исходников для проверки в магазине, см. [BUILD.md](../../docs/guides/BUILD.md) | `809c05ab1584b99c533aedf3016d44da27788bdff6763123f11d7ea9db55cdc5` |
 
 </details>
 

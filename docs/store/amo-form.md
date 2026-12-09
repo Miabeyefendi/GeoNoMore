@@ -89,7 +89,7 @@ sourceURL line, so page error stacks carry neither the add-on name nor its addre
 Both source files are also in the package. To reproduce the submitted zip from the attached source package:
 install Node.js 18 or newer, then from the package root run
   node src/tools/build.js firefox
-The output releases/extensions/geonomore-firefox-5.3.1.zip is byte identical to the
+The output releases/extensions/geonomore-firefox-5.3.2.zip is byte identical to the
 submitted file. Nothing is downloaded during the build. Full steps: docs/guides/BUILD.md.
 
 WHY THE PAGE PATCH RUNS IN THE PAGE
@@ -115,6 +115,18 @@ tiles from the selected tile server when the settings page shows the map, the ad
 search to OpenStreetMap Nominatim when the user presses Search, and the IP check
 (geojs.io, then ipwho.is or freeipapi.com) when the user presses Check. The IP address
 is not stored or logged. No server of ours, no account, no telemetry.
+
+WHAT CHANGED IN 5.3.2
+No permission change. content/injected.js: when a page gives an iframe that has a
+sandbox attribute (without allow-same-origin) a srcdoc, or gives any iframe a data:
+text/html address, through the srcdoc or src property or setAttribute, the content
+gets a small inline script in front of it that holds the chosen time zone and
+language, so the frame's first script no longer sees the real values. The script is
+the same code the extension already puts in front of web workers (gnmWorkerPrelude,
+inline in the frame, no remote code). It removes its own element, and reading the
+srcdoc property or attribute back returns the page's original text. Frames built
+from HTML text (innerHTML) and blob: frames are not covered and get the values a
+moment later, as before.
 
 WHAT CHANGED IN 5.3.1
 No permission change. Settings read from an imported file can no longer name an

@@ -158,17 +158,24 @@ window.__r = (async () => {
   const frame = (attrs, html, late) => new Promise(res => {
     const f = document.createElement('iframe');
     for (const k in attrs) f.setAttribute(k, attrs[k]);
-    const on = e => { if (e.source === f.contentWindow) { removeEventListener('message', on); res(JSON.parse(e.data)); } };
+    const on = e => { if (e.source === f.contentWindow || (html === 'inner' && e.source !== window)) { removeEventListener('message', on); res(JSON.parse(e.data)); } };
     addEventListener('message', on);
     const send = 'parent.postMessage(JSON.stringify((' + ${JSON.stringify(probe.toString())} + ')()), "*")';
     const doc = '<script>' + (late ? 'setTimeout(function () { ' + send + ' }, 1500)' : send) + '<' + '/script>';
     if (html === 'srcdoc') f.srcdoc = doc; else if (html === 'data') f.src = 'data:text/html,' + encodeURIComponent(doc);
-    document.body.appendChild(f);
+    else if (html === 'attr') f.setAttribute('srcdoc', doc);
+    if (html === 'inner') {
+      const box = document.createElement('div');
+      box.innerHTML = '<iframe sandbox="allow-scripts" srcdoc="' + doc.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"></iframe>';
+      document.body.appendChild(box);
+    } else document.body.appendChild(f);
     setTimeout(() => res('TIMEOUT'), 5000);
   });
   await step('srcdoc', () => frame({}, 'srcdoc'));
   await step('sandbox', () => frame({ sandbox: 'allow-scripts' }, 'srcdoc'));
   await step('dataFrame', () => frame({}, 'data'));
+  await step('sandboxAttr', () => frame({ sandbox: 'allow-scripts' }, 'attr'));
+  await step('sandboxInner', () => frame({}, 'inner'));
   await step('sandboxLate', () => frame({ sandbox: 'allow-scripts' }, 'srcdoc', true));
   await step('dataLate', () => frame({}, 'data', true));
   await step('blobWorker', () => viaWorker(() => new Worker(blobUrl(wbody))));
@@ -209,7 +216,7 @@ function judge(R) {
   const exp = R.exp || {};
   // Bu anahtarlar zamana ya da dogal olarak degisen alana bagli, ayri bakiliyor
   const skip = ['toString', 'toTimeString', 'dtfRo', 'nfRo', 'intlLocaleDefault', 'lang', 'lastModified', 'performance', 'tzLong', 'tzShort', 'dateLocale', 'dateLocaleDate', 'dateLocaleTime'];
-  const realms = ['main', 'iframe', 'popup', 'srcdoc', 'sandbox', 'dataFrame', 'sandboxLate', 'dataLate', 'blobWorker', 'urlWorker', 'moduleWorker', 'dataWorker', 'sharedBlob', 'nested'];
+  const realms = ['main', 'iframe', 'popup', 'srcdoc', 'sandbox', 'dataFrame', 'sandboxAttr', 'sandboxInner', 'sandboxLate', 'dataLate', 'blobWorker', 'urlWorker', 'moduleWorker', 'dataWorker', 'sharedBlob', 'nested'];
   for (const name of realms) {
     const v = R[name];
     if (v === null) { rows.push('SKIP  ' + name.padEnd(14) + 'headless acmiyor'); continue; }
@@ -232,9 +239,9 @@ function judge(R) {
       const tokyo = (new Date().getUTCHours() + 9) % 24;
       if (Math.min((h - tokyo + 24) % 24, (tokyo - h + 24) % 24) > 1) bad.push('lastModified: ' + v.lastModified + ' (Tokyo saati ' + tokyo + ')');
     }
-    // Opak cerceveler (sandbox, data:) ilk tikta yamasiz: Chromium enjeksiyon zamanlamasi,
-    // bilinen sinir. Gec olcum temiz olmali, o hala sizinti sayiliyor.
-    const first = name === 'sandbox' || name === 'dataFrame';
+    // setAttribute ve innerHTML ile kurulan opak cerceveler on yamasiz: bilinen sinir.
+    // JS ozellikleriyle (srcdoc, src) kurulanlar ve gec olcum temiz olmali.
+    const first = name === 'sandboxAttr' || name === 'sandboxInner';
     rows.push((bad.length ? (first ? 'KNOWN ' : 'LEAK  ') : 'OK    ') + name.padEnd(14) + (bad.length ? bad.map(b => b.slice(0, 60)).join(' || ').slice(0, 200) : ''));
   }
   const hdr = (name, h) => rows.push((h && /^ja/.test(String(h.acceptLanguage)) ? 'OK    ' : 'LEAK  ') + name.padEnd(14) + JSON.stringify(h));

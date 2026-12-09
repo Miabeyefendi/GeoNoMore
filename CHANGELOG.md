@@ -33,6 +33,18 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 ---
 
+## [5.3.2] - 2026-12-09
+
+### Fixed
+
+- Iframes a page builds with a `sandbox` attribute or a `data:` address (through `srcdoc`, `src` or `setAttribute`) no longer show your real time zone and language to their first script, and `document.lastModified` inside them follows the chosen time zone.
+
+### Security
+
+- Still open: iframes a page writes as HTML text (for example through `innerHTML`) with a `sandbox` attribute still show the real values to their very first script for a moment. Measured in Edge.
+
+---
+
 ## [5.3.1] - 2026-12-09
 
 ### Security
@@ -169,7 +181,8 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 <!-- Keep this link block at the bottom and add one line per release. -->
 
-[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.3.1...HEAD
+[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.3.2...HEAD
+[5.3.2]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.3.2
 [5.3.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.3.1
 [5.3.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.3.0
 [5.2.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.1

@@ -2270,12 +2270,111 @@ function gnmInjected(makeEngine, tokenArg) {
     }
   }
 
+  // Opak cerceveler (sandbox, data:): icerik yazilirken yama henuz yok, ayar da
+  // eszamansiz geldigi icin cercevenin ilk betigi gercek degeri goruyordu.
+  // Icerik JS ile veriliyorsa (srcdoc, data: adresi) basina, ayari gomulu kucuk
+  // bir yama konuyor. HTML metniyle (innerHTML) ya da blob: adresiyle kurulan
+  // cerceveler kapsam disi; onlar ayar gelince yamaniyor.
+  function framePrelude() {
+    if (!workerWanted() || (cfg && cfg.harden === false)) return '';
+    var text = gnmWorkerHead(workerSettings());
+    var cut = text.lastIndexOf('\ngnmWorkerPrelude(') + 1;
+    var code = text.slice(0, cut).replace(/\bgnm(?=[A-Z])/g, '_') +
+      text.slice(cut).replace(/^gnm(?=[A-Z])/, '_');
+    return '<script>(function(){var s=document.currentScript;if(s)s.remove();})();' +
+      code.replace(/<\/script/gi, '<\\/script') + '</script>';
+  }
+
+  function withPrelude(html) {
+    var p = framePrelude();
+    if (!p) return html;
+    var m = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(html);
+    return m ? html.slice(0, m[0].length) + p + html.slice(m[0].length) : p + html;
+  }
+
+  function opaqueFrame(el) {
+    var sb = el.getAttribute('sandbox');
+    return sb !== null && !/\ballow-same-origin\b/.test(sb);
+  }
+
+  function dataFrameUrl(u) {
+    var m = /^data:text\/html(;[^,]*)?,/i.exec(u);
+    if (!m) return u;
+    var rest = u.slice(m[0].length), html;
+    try {
+      html = /;base64/i.test(m[1] || '') ? decodeURIComponent(escape(atob(rest))) : decodeURIComponent(rest);
+    } catch (e) { return u; }
+    var out = withPrelude(html);
+    return out === html ? u : 'data:text/html;charset=utf-8,' + encodeURIComponent(out);
+  }
+
+  function hookFrameContent(IF) {
+    var shown = new WeakMap();   // sayfanin verdigi asil metin, geri okununca bu donuyor
+    // setAttribute('srcdoc' | 'src', ...) ayni yoldan gecer
+    var EP = window.Element && window.Element.prototype;
+    var oSetAttr = EP && EP.setAttribute;
+    if (typeof oSetAttr === 'function') {
+      EP.setAttribute = function setAttribute(name, value) {
+        if (arguments.length > 1 && this && this.localName === 'iframe' && typeof name === 'string') {
+          var n = name.toLowerCase();
+          if (n === 'srcdoc' && opaqueFrame(this)) {
+            var t = String(value), w = withPrelude(t);
+            if (w !== t) shown.set(this, t);
+            return oSetAttr.call(this, name, w);
+          }
+          if (n === 'src') return oSetAttr.call(this, name, dataFrameUrl(String(value)));
+        }
+        return oSetAttr.apply(this, arguments);
+      };
+      pretendNative(EP.setAttribute, 'setAttribute');
+      var oGetAttr = EP.getAttribute;
+      EP.getAttribute = function getAttribute(name) {
+        if (this && this.localName === 'iframe' && typeof name === 'string' &&
+          name.toLowerCase() === 'srcdoc' && shown.has(this)) return shown.get(this);
+        return oGetAttr.apply(this, arguments);
+      };
+      pretendNative(EP.getAttribute, 'getAttribute');
+    }
+    var srcdoc = Object.getOwnPropertyDescriptor(IF, 'srcdoc');
+    if (srcdoc && srcdoc.set && srcdoc.get) {
+      Object.defineProperty(IF, 'srcdoc', {
+        configurable: true,
+        enumerable: srcdoc.enumerable,
+        get: function () { return shown.has(this) ? shown.get(this) : srcdoc.get.call(this); },
+        set: function (v) {
+          var t = String(v);
+          shown.delete(this);
+          if (opaqueFrame(this)) {
+            var w = withPrelude(t);
+            if (w !== t) shown.set(this, t);
+            t = w;
+          }
+          srcdoc.set.call(this, t);
+        }
+      });
+      var d = Object.getOwnPropertyDescriptor(IF, 'srcdoc');
+      pretendNative(d.get, 'srcdoc');
+      pretendNative(d.set, 'srcdoc');
+    }
+    var src = Object.getOwnPropertyDescriptor(IF, 'src');
+    if (src && src.set && src.get) {
+      Object.defineProperty(IF, 'src', {
+        configurable: true,
+        enumerable: src.enumerable,
+        get: src.get,
+        set: function (v) { src.set.call(this, dataFrameUrl(String(v))); }
+      });
+      pretendNative(Object.getOwnPropertyDescriptor(IF, 'src').set, 'src');
+    }
+  }
+
   // İki yol birden: çerçeve DOM'a girer girmez, bir de sayfa contentWindow'a
   // eriştiği anda. İlki window.frames[0] ile ulaşılanı da yakalıyor, ikincisi
   // DOM'a hiç girmeyeni.
   function watchFrames() {
     var IF = window.HTMLIFrameElement && window.HTMLIFrameElement.prototype;
     if (IF) {
+      try { hookFrameContent(IF); } catch (e) { LOG.add('patch', 'frame.hook.error', { message: String(e && e.message || e) }); }
       var cw = Object.getOwnPropertyDescriptor(IF, 'contentWindow');
       if (cw && cw.get) {
         Object.defineProperty(IF, 'contentWindow', {
@@ -2857,6 +2956,23 @@ function gnmInjected(makeEngine, tokenArg) {
         DP.toTimeString = mark(function toTimeString() {
           return isFinite(this.getTime()) ? tPart(this) : oTS.call(this);
         }, 'toTimeString');
+        // Pencere dunyasinda (on yama cerceve icerigine giriyor): lastModified yerel metin
+        var DocP = G.Document && G.Document.prototype;
+        var lmd = DocP && Object.getOwnPropertyDescriptor(DocP, 'lastModified');
+        if (lmd && lmd.get) {
+          var oLM = lmd.get;
+          Object.defineProperty(DocP, 'lastModified', {
+            configurable: true,
+            enumerable: lmd.enumerable,
+            get: mark(named(function () {
+              var raw = oLM.call(this), t = RD.parse(raw), v = isFinite(t) ? off(t) : NaN;
+              if (!isFinite(v)) return raw;
+              var d = new RD(t - v * 60000);
+              return p2(d.getUTCMonth() + 1) + '/' + p2(d.getUTCDate()) + '/' + d.getUTCFullYear() + ' ' +
+                p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds());
+            }, 'get lastModified'), 'get lastModified')
+          });
+        }
         ['toLocaleString', 'toLocaleDateString', 'toLocaleTimeString'].forEach(function (k) {
           var orig = DP[k];
           DP[k] = mark(named(function () {
@@ -2884,11 +3000,12 @@ function gnmInjected(makeEngine, tokenArg) {
       var b = L.split('-')[0];
       var langs = Object.freeze(b === L ? [L] : [L, b]);
       try {
-        Object.defineProperty(WN || G.navigator, 'language', {
+        var NP = WN || (G.Navigator && G.Navigator.prototype) || G.navigator;
+        Object.defineProperty(NP, 'language', {
           configurable: true, enumerable: true,
           get: mark(named(function () { return L; }, 'get language'), 'get language')
         });
-        Object.defineProperty(WN || G.navigator, 'languages', {
+        Object.defineProperty(NP, 'languages', {
           configurable: true, enumerable: true,
           get: mark(named(function () { return langs; }, 'get languages'), 'get languages')
         });

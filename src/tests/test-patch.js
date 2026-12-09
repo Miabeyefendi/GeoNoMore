@@ -1149,5 +1149,56 @@ const tick = (ms) => new Promise(r => setTimeout(r, ms || 5));
     assert.strictEqual(early('Asia/Tokyo|ja-JP|nw'), 'self.e = 1;', 'worker yamasi kapaliyken dokunulmamali');
   }
 
-  console.log('patch: 49 kontrol gecti');
+  // 50. Opak cerceveler (sandbox, data:): icerik yazilirken ayari gomulu on yama
+  // basiliyor; same-origin cerceveye dokunulmuyor; geri okununca asil metin donuyor.
+  {
+    const c = vm.createContext({ console, setTimeout, clearTimeout, URL, WeakMap, Reflect, encodeURIComponent,
+      decodeURIComponent, escape, atob: s => Buffer.from(s, 'base64').toString('binary'),
+      setInterval: () => 1, clearInterval: () => {} });
+    vm.runInContext(`
+      globalThis.window = globalThis;
+      globalThis.addEventListener = function () {};
+      globalThis.location = { origin: 'https://ilk.test', href: 'https://ilk.test/' };
+      globalThis.navigator = { geolocation: { getCurrentPosition() {}, watchPosition() { return 0; }, clearWatch() {} } };
+      globalThis.Element = function Element() {};
+      Element.prototype.setAttribute = function (k, v) { (this.__a = this.__a || {})[k] = String(v); };
+      Element.prototype.getAttribute = function (k) { return this.__a && k in this.__a ? this.__a[k] : null; };
+      globalThis.rawGet = Element.prototype.getAttribute;
+      var rawSet = Element.prototype.setAttribute;   // gercek ozellik ayarlayici JS setAttribute'a ugramaz
+      globalThis.HTMLIFrameElement = function HTMLIFrameElement() { this.localName = 'iframe'; };
+      HTMLIFrameElement.prototype = Object.create(Element.prototype);
+      ['srcdoc', 'src'].forEach(function (k) {
+        Object.defineProperty(HTMLIFrameElement.prototype, k, { configurable: true, enumerable: true,
+          get: function () { return this.getAttribute(k) || ''; },
+          set: function (v) { rawSet.call(this, k, v); } });
+      });
+      var nav = { serverTiming: [{ name: 'gnm', description: 'Asia/Tokyo|ja-JP' }] };
+      globalThis.performance = { getEntriesByType: function () { return [nav]; } };
+    `, c);
+    vm.runInContext('(' + vm.runInContext('gnmInjected', ctx) + ')(' + vm.runInContext('gnmEngineFactory', ctx) + ');', c);
+    const t = js => vm.runInContext(js, c);
+    t(`globalThis.mk = function (sandbox) { var f = new HTMLIFrameElement(); if (sandbox !== null) f.setAttribute('sandbox', sandbox); return f; };`);
+    // srcdoc ozelligi, sandbox'li
+    t(`var a = mk('allow-scripts'); a.srcdoc = '<!doctype html><p>x'; globalThis.__a = a;`);
+    const raw = t(`rawGet.call(__a, 'srcdoc')`);
+    assert.ok(/^<!doctype html><script>/.test(raw) && raw.includes('"tz":"Asia/Tokyo"') && /<p>x$/.test(raw), 'sandbox srcdoc on yamali olmali');
+    assert.ok(!/\bgnm[A-Z]/.test(raw.replace(/"[^"]*"/g, '')), 'on yama uzanti adini tasimamali');
+    assert.strictEqual(t('__a.srcdoc'), '<!doctype html><p>x', 'geri okununca asil metin');
+    assert.strictEqual(t(`__a.getAttribute('srcdoc')`), '<!doctype html><p>x', 'getAttribute de asil metni vermeli');
+    // setAttribute yolu
+    t(`var b = mk('allow-scripts'); b.setAttribute('srcdoc', '<p>y'); globalThis.__b = b;`);
+    assert.ok(t(`rawGet.call(__b, 'srcdoc')`).includes('"tz":"Asia/Tokyo"'), 'setAttribute yolu yamali olmali');
+    // same-origin: dokunulmaz
+    t(`var d = mk(null); d.srcdoc = '<p>z'; globalThis.__d = d; var e = mk('allow-scripts allow-same-origin'); e.srcdoc = '<p>w'; globalThis.__e = e;`);
+    assert.strictEqual(t('__d.srcdoc'), '<p>z');
+    assert.strictEqual(t(`rawGet.call(__e, 'srcdoc')`), '<p>w', 'allow-same-origin dokunulmamali');
+    // data: adresi, duz ve base64
+    t(`var g = mk(null); g.src = 'data:text/html,' + encodeURIComponent('<p>q'); globalThis.__g = g; var h = mk(null); h.src = 'data:text/html;base64,PHA+cg=='; globalThis.__h = h; var i = mk(null); i.src = 'https://x.test/'; globalThis.__i = i;`);
+    const gu = decodeURIComponent(t(`__g.src`).replace(/^data:text\/html;charset=utf-8,/, ''));
+    assert.ok(gu.includes('"tz":"Asia/Tokyo"') && gu.endsWith('<p>q'), 'data: adresi yamali olmali');
+    assert.ok(decodeURIComponent(t(`__h.src`).replace(/^data:text\/html;charset=utf-8,/, '')).endsWith('<p>r'), 'base64 data: adresi');
+    assert.strictEqual(t('__i.src'), 'https://x.test/', 'normal adrese dokunulmamali');
+  }
+
+  console.log('patch: 50 kontrol gecti');
 })().catch(e => { console.error(e.message); process.exit(1); });

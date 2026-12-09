@@ -78,11 +78,11 @@ node src/tools/build.js
 
 每个发行版附带的文件，由本仓库通过 `node src/tools/build.js` 构建，纯 JavaScript，未压缩混淆:
 
-| 文件 | 说明 | SHA-256 (5.3.1) |
+| 文件 | 说明 | SHA-256 (5.3.2) |
 |---|---|---|
-| `geonomore-chromium-5.3.1.zip` | Chrome、Edge、Brave 和 Opera 安装包 | `2114ec1ba4dd3f0fad2d37c11304da6988b7b0edfe52985a8609baa2e5a8c5d8` |
-| `geonomore-firefox-5.3.1.zip` | Firefox 与 Android 版 Firefox 安装包 | `9c654d126af964543552042a6b8d5ccfd7ff15689a9feeff8c5bab7f46614447` |
-| `geonomore-5.3.1-source.zip` | 供商店审核的源码包，见 [BUILD.md](../../docs/guides/BUILD.md) | `473e874138c8110e9aa9a292bad4fcdd40920406438e39bd6607fb2aa963c6e1` |
+| `geonomore-chromium-5.3.2.zip` | Chrome、Edge、Brave 和 Opera 安装包 | `95a0be6dffe5681ba949973bb7e22195f1989de79a090b79078dd481ac388498` |
+| `geonomore-firefox-5.3.2.zip` | Firefox 与 Android 版 Firefox 安装包 | `9b140e6aa095a846d8933c23c8cf21040ce04ac36ffadb0ed551e40c0bcdadae` |
+| `geonomore-5.3.2-source.zip` | 供商店审核的源码包，见 [BUILD.md](../../docs/guides/BUILD.md) | `809c05ab1584b99c533aedf3016d44da27788bdff6763123f11d7ea9db55cdc5` |
 
 </details>
 
