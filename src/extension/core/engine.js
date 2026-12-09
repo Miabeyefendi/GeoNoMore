@@ -255,7 +255,7 @@ function gnmEngineFactory() {
     Object.keys(all).forEach(function (p) {
       if (!matches(host, p)) return;
       (all[p] || []).forEach(function (layer) {
-        if (!FIX_LAYERS[layer]) return;
+        if (!Object.prototype.hasOwnProperty.call(FIX_LAYERS, layer)) return;   // 'constructor' gibi miras adlar sayilmaz
         if (!out) out = Object.assign({}, cfg);
         out[FIX_LAYERS[layer]] = false;
       });

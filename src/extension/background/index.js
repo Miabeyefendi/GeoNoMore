@@ -574,7 +574,11 @@ function gnmWorkerPatchText(cfg, url, dest, now) {
     origin: origin
   };
   // Worker icindeki hata yigini fonksiyon adlarini yaziyor
-  return gnmInjected(null, 'worker-head')(o).replace(/\bgnm(?=[A-Z])/g, '_');
+  // Yalniz kod kismi yeniden adlandirilir; son satirdaki JSON (origin vb.) dokunulmaz
+  var text = gnmInjected(null, 'worker-head')(o);
+  var cut = text.lastIndexOf('\ngnmWorkerPrelude(') + 1;
+  return text.slice(0, cut).replace(/\bgnm(?=[A-Z])/g, '_') +
+    text.slice(cut).replace(/^gnm(?=[A-Z])/, '_');
 }
 
 // Betik "use strict" ile basliyorsa yama one gecince yonerge sayilmaz

@@ -78,11 +78,11 @@ node src/tools/build.js
 
 Her sürüme eklenen dosyalar; bu depodan `node src/tools/build.js` ile derlenir, düz JavaScript, küçültülmemiş:
 
-| Dosya | Ne olduğu | SHA-256 (5.3.0) |
+| Dosya | Ne olduğu | SHA-256 (5.3.1) |
 |---|---|---|
-| `geonomore-chromium-5.3.0.zip` | Chrome, Edge, Brave ve Opera paketi | `034f476dd55000fd7373c56094b3ad98ceec8275c86a0bd963f4a52df310c7f9` |
-| `geonomore-firefox-5.3.0.zip` | Firefox ve Android için Firefox paketi | `3ed6d1a0017b6569119aa4999e4e85eeb7282b1775ea2448dbbf3f52ef84384a` |
-| `geonomore-5.3.0-source.zip` | Mağaza incelemesi için kaynak paketi, bkz. [BUILD.md](../../docs/guides/BUILD.md) | `407e6f3d7d0c8037886157cb027c5d3007c82810780fbcea35c13396475a267e` |
+| `geonomore-chromium-5.3.1.zip` | Chrome, Edge, Brave ve Opera paketi | `2114ec1ba4dd3f0fad2d37c11304da6988b7b0edfe52985a8609baa2e5a8c5d8` |
+| `geonomore-firefox-5.3.1.zip` | Firefox ve Android için Firefox paketi | `9c654d126af964543552042a6b8d5ccfd7ff15689a9feeff8c5bab7f46614447` |
+| `geonomore-5.3.1-source.zip` | Mağaza incelemesi için kaynak paketi, bkz. [BUILD.md](../../docs/guides/BUILD.md) | `473e874138c8110e9aa9a292bad4fcdd40920406438e39bd6607fb2aa963c6e1` |
 
 </details>
 

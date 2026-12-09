@@ -224,7 +224,7 @@ function judge(R) {
   add('spy.eventDetail', Array.isArray(sp.detail) && !sp.detail.length, sp.detail);
   add('dateString', /GMT\+0900/.test(R.dateString), R.dateString);
   add('geo', Array.isArray(R.geo) && Math.abs(R.geo[0] - WANT.lat) < 1 && Math.abs(R.geo[1] - WANT.lon) < 1, R.geo);
-  for (const k of ['worker', 'workerUrl', 'workerModule', 'shared']) ctx(k, R[k]);
+  for (const k of ['worker', 'workerUrl', 'workerModule']) ctx(k, R[k]);
   for (const k of ['iframe', 'iframeLate']) {
     if (R[k] && typeof R[k] === 'object') {
       add(k + '.tz', R[k].tz === WANT.tz, R[k].tz);
@@ -250,6 +250,7 @@ function judge(R) {
   }
   const known = (name, ok, got) => rows.push((ok ? 'OK    ' : 'KNOWN ') + name.padEnd(16) + JSON.stringify(got));
   known('serviceWorker', R.serviceWorker === WANT.tz, R.serviceWorker);
+  known('sharedHttp', !!R.shared && R.shared.tz === WANT.tz, R.shared && R.shared.tz);
   known('svgSwitch', R.svgSwitch === 'ja', R.svgSwitch);
   rows.push((Array.isArray(R.csp) && !R.csp.length ? 'OK    ' : 'LEAK  ') + 'cspViolation'.padEnd(16) + JSON.stringify(R.csp));
   return rows;

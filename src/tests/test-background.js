@@ -492,6 +492,10 @@ const events = () => plain(LOG).map(e => e.e);
     const sw = serve(c, 'serviceworker', 'self.x = 1;');
     assert.ok(sw.endsWith('self.x = 1;') && sw.includes('"tz":"Asia/Tokyo"') && sw.includes('"sw":true'), 'service worker yamali olmali');
     assert.ok(!/\bgnm[A-Z]/.test(sw), 'yama metni uzanti adini tasimamali');
+    // Adi gnm ile baslayan site: origin degeri yeniden adlandirmadan etkilenmemeli (URL kucuk harfe cevirir)
+    const odd = (() => { CONFIG = c; filter = null; listener({ requestId: 'odd', url: 'https://gnmfoo.test/w.js', requestHeaders: [{ name: 'Sec-Fetch-Dest', value: 'worker' }] });
+      filter.ondata({ data: new TextEncoder().encode('z')}); filter.onstop(); return filter.out.join(''); })();
+    assert.ok(odd.includes('"origin":"https://gnmfoo.test"') && odd.endsWith('z'), 'origin degeri bozulmamali');
     assert.ok(serve(c, 'sharedworker', '/* a */\n"use strict";\nx = 1;').startsWith('"use strict";\n'), 'katilik korunmali');
     assert.strictEqual(serve(c, 'script', 'y'), null, 'worker olmayan istege dokunulmamali');
     assert.strictEqual(serve(cfg({ enabled: false }), 'worker', 'y'), 'y', 'kapaliyken asil betik');
@@ -527,6 +531,9 @@ const events = () => plain(LOG).map(e => e.e);
     assert.strictEqual(here.workerPatch, false);
     assert.strictEqual(here.ipGeo, false);
     assert.strictEqual(E.applyFixes(c, 'https://y.com'), c, 'baska sitede ayar aynen');
+    // Ice aktarilan dosyadan gelen miras adlar katman sayilmaz
+    const inherited = cfg({ siteFixes: { 'x.com': ['constructor', '__proto__', 'toString'] } });
+    assert.strictEqual(E.applyFixes(inherited, 'https://x.com'), inherited, 'miras adlar katman sayilmamali');
   }
 
   console.log('background: 22 kontrol gecti');

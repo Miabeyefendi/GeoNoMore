@@ -33,6 +33,15 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 ---
 
+## [5.3.1] - 2026-12-09
+
+### Security
+
+- Settings imported from a file can no longer switch off protection layers by names the extension does not use for them.
+- Still open, found by a new measurement: a page that puts a script into an iframe with a `sandbox` attribute or a `data:` address can read your real time zone and language in the very first moment, before GeoNoMore reaches that frame. A moment later the chosen values show. Measured in Edge.
+
+---
+
 ## [5.3.0] - 2026-12-04
 
 ### Added
@@ -160,7 +169,8 @@ All notable changes to **GeoNoMore** are recorded here. The format follows
 
 <!-- Keep this link block at the bottom and add one line per release. -->
 
-[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.3.0...HEAD
+[Unreleased]: https://github.com/Miabeyefendi/GeoNoMore/compare/v5.3.1...HEAD
+[5.3.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.3.1
 [5.3.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.3.0
 [5.2.1]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.1
 [5.2.0]: https://github.com/Miabeyefendi/GeoNoMore/releases/tag/v5.2.0
